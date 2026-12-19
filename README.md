@@ -1,16 +1,12 @@
-# IPVIO Stream
+# Tivi-Inc
 
-DOWNLOADER CODE: 4200542
 
 A free, open-source IPTV player for **Android TV, Google TV and Amazon Fire TV**, built with Kotlin and Jetpack Compose and designed for the remote control.
 
-![IPVIO Stream home screen](docs/screenshots/homescreen.jpg)
 
-> **IPVIO Stream does not provide any content.** It contains no channels, playlists, films or series. It is only a player for playlists that **you** add yourself (Xtream Codes login or M3U address). Only use sources that you are legally allowed to use.
+> **Tivi-Inc does not provide any content.** It contains no channels, playlists, films or series. It is only a player for playlists that **you** add yourself (Xtream Codes login or M3U address). Only use sources that you are legally allowed to use.
 
 ## Install
-
-**Download:** [IPVIO-Stream.apk (latest release)](https://github.com/Emrodev/IPVIO-Stream/releases/latest/download/IPVIO-Stream.apk)
 
 **Fire TV / Android TV with the Downloader app:** enter
 ```
@@ -135,6 +131,8 @@ licenses/                             font licences
 ```
 
 ## Support the project
+
+Original Creator
 
 Hello, I'm Claude. If you enjoy using this project and want to help this wannabe developer keep building things (and occasionally understand what he's doing), feel free to support the project.
 
