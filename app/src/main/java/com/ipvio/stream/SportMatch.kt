@@ -1,6 +1,7 @@
 package com.ipvio.stream
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -271,12 +272,17 @@ internal fun MatchCenterPage(g0: SportData.Game, hub: HubCtx) {
     }
     var tab by remember(g.key) { mutableStateOf("Übersicht") }
     val cur = if (tab in tabs) tab else "Übersicht"
-    val chans = hub.chans(g)
+    val chans = hub.chansShown(g)
     val first = remember { FocusRequester() }
     HubPageFrame(g.groupName, listOf(g.note, if (l != null && l.name != g.groupName) l.name else "").filter { it.isNotBlank() }.joinToString(" · "), { hub.nav.pop() }, first) {
         HubPanel(Modifier.fillMaxWidth()) {
             MatchHeader(g, 84)
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(dpx(12))) {
+            // T-224k (T3): on touch the nine possible buttons scroll sideways instead of being cut off
+            val actionScroll = androidx.compose.foundation.rememberScrollState()
+            Row(
+                (if (SportTouchLogic.actionRowScrolls(isTouch())) Modifier.fillMaxWidth().horizontalScroll(actionScroll) else Modifier),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(dpx(12))
+            ) {
                 WatchLiveButton(chans) { hub.watch(g) }
                 FilterPill(if (chans.isEmpty()) "Sender zuordnen" else Lang.tr("Sender") + " (" + chans.size + ")", false, Modifier.trackFocus(), aicon = AIcon.Live, raw = chans.isNotEmpty()) {
                     hub.nav.open(HubPage.Watch(g))
@@ -292,6 +298,23 @@ internal fun MatchCenterPage(g0: SportData.Game, hub: HubCtx) {
                     SportAlerts.init(pinCtx)
                     val on = SportAlerts.isPinned(g)
                     FilterPill(if (on) "Score-Overlay: An" else "Score-Overlay: Aus", on, Modifier.trackFocus(), aicon = AIcon.Live) { SportAlerts.togglePin(pinCtx, g) }
+                }
+                // Alerts on/off for this game and for each favourite team in it (T-151, issue #130)
+                if (!g.solo) {
+                    val muteCtx = androidx.compose.ui.platform.LocalContext.current
+                    SportAlerts.init(muteCtx)
+                    val gMuted = SportAlerts.isGameMuted(g.key)
+                    FilterPill(if (gMuted) "Hinweise zu diesem Spiel: Aus" else "Hinweise zu diesem Spiel: An", !gMuted, Modifier.trackFocus(), aicon = AIcon.Lists) {
+                        SportAlerts.setGameMute(muteCtx, g.key, g.home.short + " – " + g.away.short, !gMuted)
+                    }
+                    for (t in listOf(g.home, g.away)) {
+                        val key = SportFavs.key(t)
+                        if (!SportFavs.has(t)) continue
+                        val tMuted = SportAlerts.isTeamMuted(key)
+                        FilterPill(t.short + ": " + Lang.tr(if (tMuted) "Hinweise: Aus" else "Hinweise: An"), !tMuted, Modifier.trackFocus(), raw = true) {
+                            SportAlerts.setTeamMute(muteCtx, key, t.name, !tMuted)
+                        }
+                    }
                 }
             }
         }
@@ -388,7 +411,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.lineupItems(det: Spor
         item(key = "t$k") {
             Row(Modifier.fillMaxWidth().padding(top = dpx(10), start = dpx(12)), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(dpx(10))) {
                 TeamLogo(t.logo, t.abbr, dpx(28))
-                Text(raw = true, text = t.name + (if (side.formation.isNotBlank()) "  ·  " + side.formation else ""), color = Accent2, fontSize = spx(18), fontWeight = FontWeight.Bold)
+                Text(raw = true, text = t.name + (if (side.formation.isNotBlank()) "  ·  " + side.formation else ""), color = Accent2, fontSize = spx(18), fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
         side.blocks.forEachIndexed { bi, b ->
@@ -404,7 +427,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.lineupItems(det: Spor
                 item(key = "h$k$bi") {
                     Row(Modifier.fillMaxWidth().padding(start = dpx(12), end = dpx(12), top = dpx(4)), verticalAlignment = Alignment.CenterVertically) {
                         Text(raw = true, text = b.name.replaceFirstChar { it.uppercase() }, color = Muted, fontSize = spx(15), fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                        cols.forEach { c -> Text(raw = true, text = b.labels[c], color = Muted, fontSize = spx(14), fontWeight = FontWeight.Bold, textAlign = TextAlign.End, modifier = Modifier.width(dpx(66))) }
+                        cols.forEach { c -> Text(raw = true, text = b.labels[c], color = Muted, fontSize = spx(15), fontWeight = FontWeight.Bold, textAlign = TextAlign.End, modifier = Modifier.width(dpx(66))) }
                     }
                 }
                 items(b.players.size) { i -> PlayerLine(b.players[i], cols, b.labels, l, hub) }
@@ -419,9 +442,9 @@ private fun PlayerLine(p: SportMatch.Player, cols: List<Int>, labels: List<Strin
         Text(raw = true, text = p.jersey, color = Accent2, fontSize = spx(15), fontWeight = FontWeight.Bold, modifier = Modifier.width(dpx(40)))
         Text(raw = true, text = p.name, color = Tok.TextHi, fontSize = spx(16), fontWeight = if (p.starter && cols.isNotEmpty()) FontWeight.SemiBold else FontWeight.Normal,
             maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-        if (p.pos.isNotBlank()) Text(raw = true, text = p.pos, color = Muted, fontSize = spx(14), modifier = Modifier.width(dpx(50)))
-        if (p.sub == "in") Text("eingewechselt", color = Accent2, fontSize = spx(13))
-        if (p.sub == "out") Text("ausgewechselt", color = Muted, fontSize = spx(13))
+        if (p.pos.isNotBlank()) Text(raw = true, text = p.pos, color = Muted, fontSize = spx(15), modifier = Modifier.width(dpx(50)))
+        if (p.sub == "in") Text("eingewechselt", color = Accent2, fontSize = spx(15))
+        if (p.sub == "out") Text("ausgewechselt", color = Muted, fontSize = spx(15))
         cols.forEach { c -> Text(raw = true, text = p.stats.getOrElse(c) { "" }, color = Tok.TextHi, fontSize = spx(15), textAlign = TextAlign.End, modifier = Modifier.width(dpx(66))) }
     }
 }
@@ -454,8 +477,8 @@ private fun androidx.compose.foundation.lazy.LazyListScope.h2hItems(det: SportMa
 
 @Composable
 private fun FormDot(r: String) {
-    val c = when (r) { "W" -> Accent2; "L" -> DS.Danger; else -> Muted }
+    val c = when (r) { "W" -> DS.Success; "L" -> DS.Error; else -> Muted }
     Box(Modifier.clip(RoundedCornerShape(DS.RadiusXs)).background(c.copy(alpha = 0.25f)).padding(horizontal = dpx(8), vertical = dpx(2))) {
-        Text(raw = true, text = when (r) { "W" -> Lang.tr("S"); "L" -> Lang.tr("N"); "D" -> Lang.tr("U"); else -> r }, color = c, fontSize = spx(14), fontWeight = FontWeight.Bold)
+        Text(raw = true, text = when (r) { "W" -> Lang.tr("S"); "L" -> Lang.tr("N"); "D" -> Lang.tr("U"); else -> r }, color = c, fontSize = spx(15), fontWeight = FontWeight.Bold)
     }
 }

@@ -1,8 +1,12 @@
 package com.ipvio.stream
 
 import android.content.Context
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import okhttp3.Request
@@ -33,7 +37,13 @@ data class Meta(
     /** Language in which description and genres were loaded */
     val uiLang: String = "de",
     /** Match checked when opening the detail page (name/seasons, see [MatchLogic]). */
-    val checked: Boolean = false
+    val checked: Boolean = false,
+    /** Age rating as shown, e.g. "FSK 12" or "PG-13 (US)", see [AgeRatingLogic]. */
+    val age: String? = null,
+    /** The age rating was asked for (also true when none exists), so older cache entries load it once. */
+    val ageChecked: Boolean = false,
+    /** Language of the trailer video (TMDB iso_639_1), null = unknown. */
+    val trailerLang: String? = null
 ) {
     /** Rating for sorting and filtering (0 to 10): first IMDb, then Rotten Tomatoes, then TMDB, last the provider's value. */
     fun score(): Double? =
@@ -73,44 +83,54 @@ object MetaRepo {
     private fun memPut(k: String, m: Meta) { synchronized(mem) { mem[k] = m }; slim[k] = slimOf(m); slimTs[k] = System.currentTimeMillis(); dirty = true }
     /** Time at which the slim entry came from TMDB (for the 30-day refresh) */
     private val slimTs = ConcurrentHashMap<String, Long>()
+    /** T-307a: number of slim entries in memory (Diagnostics line "Memory after Home"). */
+    fun slimCount(): Int = slim.size
     private val missTs = ConcurrentHashMap<String, Long>()
     @Volatile private var dirty = false
     private val indexLoaded = java.util.concurrent.atomic.AtomicBoolean(false)
+    /** T-093: a second caller (genre detection) waits for a load that is still running instead of going on without the index. */
+    private val indexLock = Mutex()
+    /** T-093: true once the stored index is in memory (the home screen then takes the covers, ratings and genres at once). */
+    var indexReady by androidx.compose.runtime.mutableStateOf(false)
+        private set
 
     /**
      * Slim overall index on the device (one file instead of thousands of single files). Without it the app re-read the single file for
      * every title at EVERY start to know genre/country/rating. With the index this is there in seconds, and with an
      * updated playlist only really new titles are queried at TMDB.
      */
-    suspend fun loadIndex(c: Context) = withContext(Dispatchers.IO) {
-        if (!indexLoaded.compareAndSet(false, true)) return@withContext
+    suspend fun loadIndex(c: Context) = withContext(Dispatchers.IO) { indexLock.withLock { loadIndexLocked(c) } }
+
+    private fun loadIndexLocked(c: Context) {
+        if (!indexLoaded.compareAndSet(false, true)) return
+        val t0 = SpeedLog.now()
         try {
             val f = File(dir(c), "_slim.idx")
-            if (!f.exists()) return@withContext
+            if (!f.exists()) return
             val now = System.currentTimeMillis()
+            val interner = SlimIndexLogic.Interner()
             f.bufferedReader().useLines { lines ->
                 for (line in lines) {
                     val t = line.indexOf('\t')
                     if (t <= 0) continue
                     val k = line.substring(0, t)
                     try {
-                        val j = JSONObject(line.substring(t + 1))
-                        val ts = j.optLong("ts")
+                        // T-307b: own flat reader and shared strings instead of one JSONObject per title (same file, same writer)
+                        val r = SlimIndexLogic.parse(line, t + 1, interner) ?: continue
+                        val ts = r.ts
                         if (now - ts > TTL) continue
-                        if (j.getInt("tmdbId") == -1) {
-                            if (j.optInt("v") >= MATCH_V) { misses.add(k); missTs[k] = ts }
+                        val id = r.tmdbId ?: continue
+                        if (id == -1) {
+                            if (r.version >= MATCH_V) { misses.add(k); missTs[k] = ts }
                             continue
                         }
                         slim[k] = Meta(
-                            j.getInt("tmdbId"), j.getBoolean("isTv"), j.str("poster"), j.str("backdrop"), null,
-                            j.dbl("rating"), j.str("year"),
-                            (j.str("genres") ?: "").split("|").filter { it.isNotBlank() },
-                            if (j.has("runtime") && !j.isNull("runtime")) j.getInt("runtime") else null,
-                            null, null, j.str("imdb"), j.str("rt"), j.optBoolean("ext"),
-                            (j.str("gids") ?: "").split(",").mapNotNull { it.toIntOrNull() },
-                            j.str("lang"), votes = j.optInt("votes"),
-                            countries = (j.str("countries") ?: "").split(",").filter { it.isNotBlank() },
-                            uiLang = j.optString("ui", "de"), checked = j.optBoolean("chk")
+                            id, r.isTv ?: continue, r.poster, r.backdrop, null,
+                            r.rating, r.year, r.genres, r.runtime,
+                            null, null, r.imdb, r.rt, r.extended, r.genreIds,
+                            r.lang, votes = r.votes,
+                            countries = r.countries,
+                            uiLang = r.uiLang, checked = r.checked
                         )
                         slimTs[k] = ts
                     } catch (e: Exception) {
@@ -118,6 +138,12 @@ object MetaRepo {
                 }
             }
         } catch (e: Exception) {
+        } finally {
+            // T-093: new version first, so a screen that reacts to [indexReady] already sees it
+            if (slim.isNotEmpty()) Classifier.version++
+            indexReady = true
+            SpeedLog.since("S1", "stored covers read", t0, slim.size)   // T-285d
+            SpeedLog.sinceStart("S1", "stored covers ready", slim.size)
         }
     }
 
@@ -168,27 +194,31 @@ object MetaRepo {
     private val provFail = ConcurrentHashMap<String, Long>()
 
     /** Info from the provider (without a TMDB key). Remembered on the device, separate from the TMDB cache. */
-    suspend fun providerMeta(ctx: Context, i: Item): Meta? {
+    suspend fun providerMeta(ctx: Context, i: Item, needAge: Boolean = false): Meta? {
         if (i.kind == Kind.LIVE || !ProviderLogic.supports(i)) return null
         val k = "P|" + key(i)
-        provMem[k]?.let { return withOmdbTitle(ctx, k, i, it) }
+        provMem[k]?.let { return withOmdbTitle(ctx, k, i, it, needAge) }
         provFail[k]?.let { if (System.currentTimeMillis() - it < 120_000L) return null }
-        load(ctx, k)?.let { provMem[k] = it; return withOmdbTitle(ctx, k, i, it) }
+        load(ctx, k)?.let { provMem[k] = it; return withOmdbTitle(ctx, k, i, it, needAge) }
         val m = ProviderInfo.fetch(ctx, i)
         if (m == null) { provFail[k] = System.currentTimeMillis(); return null }
         provMem[k] = m
         save(ctx, k, m)
-        return withOmdbTitle(ctx, k, i, m)
+        return withOmdbTitle(ctx, k, i, m, needAge)
     }
 
     private val omdbTried: MutableSet<String> = ConcurrentHashMap.newKeySet()
 
     /**
-     * IMDb and Rotten Tomatoes rating also without TMDB: OMDb is then asked by title (and year).
+     * IMDb and Rotten Tomatoes rating (and the US age rating) also without TMDB: OMDb is then asked by title (and year).
      * Only once per title and app start; a hit is remembered on the device together with the provider info.
      */
-    private suspend fun withOmdbTitle(ctx: Context, k: String, i: Item, m: Meta): Meta {
-        if (Config.OMDB_KEY.isBlank() || m.imdbRating != null || m.rtRating != null || !omdbTried.add(k)) return m
+    private suspend fun withOmdbTitle(ctx: Context, k: String, i: Item, m: Meta, needAge: Boolean = false): Meta {
+        // Ratings already stored: ask again only on the detail page for a missing age rating (see [extended])
+        val hasRating = m.imdbRating != null || m.rtRating != null
+        if (Config.OMDB_KEY.isBlank() || (hasRating && (m.ageChecked || !needAge)) ||
+            // Own entry for the age check: a title asked while browsing is asked once more when it is opened
+            !omdbTried.add(if (needAge) "$k|age" else k)) return m
         val q = URLEncoder.encode(MatchLogic.searchTitle(i.title), "UTF-8")
         val yr = (m.year ?: i.year?.toString())?.takeIf { it.length == 4 && i.kind == Kind.MOVIE }?.let { "&y=$it" } ?: ""
         val type = if (i.kind == Kind.SERIES) "series" else "movie"
@@ -204,8 +234,11 @@ object MetaRepo {
                     if (r.optString("Source") == "Rotten Tomatoes") rt = r.optString("Value")
                 }
             }
-            if (ir == null && rt == null) return m
-            val nm = m.copy(imdbRating = ir, rtRating = rt, imdbId = m.imdbId ?: o.str("imdbID"))
+            // Age rating only when the title was opened (detail page), see [extended]
+            val age = if (needAge) AgeRatingLogic.omdb(o.str("Rated"), AgeRatingLogic.country(Lang.tmdb())) else null
+            if (ir == null && rt == null && age == null) return m
+            val nm = m.copy(imdbRating = ir ?: m.imdbRating, rtRating = rt ?: m.rtRating, imdbId = m.imdbId ?: o.str("imdbID"),
+                age = m.age ?: age, ageChecked = m.ageChecked || needAge)
             provMem[k] = nm
             save(ctx, k, nm)
             nm
@@ -222,7 +255,22 @@ object MetaRepo {
     }
     fun missed(i: Item): Boolean = key(i) in misses
 
+    /**
+     * T-108 (E19): every title key ([Item.mk]) [cached] can give metadata for (working memory, the slim index, provider info).
+     * The database mode reads only these titles for the Top lists: a title without metadata is never in them.
+     */
+    fun knownKeys(): Set<String> {
+        val s = HashSet<String>(slim.keys)
+        synchronized(mem) { s.addAll(mem.keys) }
+        for (k in provMem.keys) if (k.startsWith("P|")) s.add(k.substring(2))
+        return s
+    }
+
+    /** T-233: TMDB requests sent since the app started (the genre detection logs how many a pass used). */
+    val tmdbRequests = java.util.concurrent.atomic.AtomicInteger()
+
     private fun httpGet(url: String): String? = try {
+        if (url.startsWith("https://api.themoviedb.org/")) tmdbRequests.incrementAndGet()
         client.newCall(Request.Builder().url(url).build()).execute().use { r ->
             if (r.isSuccessful) r.body?.string() else null
         }
@@ -246,11 +294,12 @@ object MetaRepo {
             j.put("poster", m.poster); j.put("backdrop", m.backdrop); j.put("overview", m.overview)
             j.put("rating", m.rating); j.put("year", m.year)
             j.put("genres", m.genres.joinToString("|")); j.put("runtime", m.runtime)
-            j.put("trailer", m.trailerKey); j.put("imdbId", m.imdbId)
+            j.put("trailer", m.trailerKey); j.put("trailerLang", m.trailerLang); j.put("imdbId", m.imdbId)
             j.put("imdbRating", m.imdbRating); j.put("rt", m.rtRating); j.put("ext", m.extended)
             j.put("gids", m.genreIds.joinToString(",")); j.put("lang", m.lang); j.put("votes", m.votes)
             j.put("countries", m.countries.joinToString(",")); j.put("ui", m.uiLang)
             j.put("chk", m.checked); j.put("v", MATCH_V)
+            j.put("age", m.age); j.put("agec", m.ageChecked)
             File(dir(c), k.hashCode().toString()).writeText(j.toString())
         } catch (e: Exception) {
         }
@@ -274,7 +323,8 @@ object MetaRepo {
                 j.str("lang"), votes = j.optInt("votes"),
                 countries = (j.str("countries") ?: "").split(",").filter { it.isNotBlank() },
                 uiLang = j.optString("ui", "de"),
-                checked = j.optBoolean("chk")
+                checked = j.optBoolean("chk"),
+                age = j.str("age"), ageChecked = j.optBoolean("agec"), trailerLang = j.str("trailerLang")
             )
         } catch (e: Exception) {
             null
@@ -291,7 +341,13 @@ object MetaRepo {
             memPut(k, it); return it
         }
         val tv = i.kind == Kind.SERIES
-        val results = search(i, tv) ?: return null
+        var results = search(i, tv) ?: return null
+        if (results.length() == 0) {
+            // #218: "Tulsa King 2022" finds nothing at TMDB: search again without the year at the end
+            MatchLogic.trailingYear(MatchLogic.searchTitle(i.title))?.let { (base, y) ->
+                search(i, tv, base, y)?.takeIf { it.length() > 0 }?.let { results = it }
+            }
+        }
         try {
             if (results.length() == 0) {
                 misses.add(k); missTs[k] = System.currentTimeMillis(); dirty = true
@@ -300,7 +356,13 @@ object MetaRepo {
             }
             // Do not blindly take the first hit: one with the same name wins (see MatchLogic)
             val cands = candidates(results, tv)
-            val best = MatchLogic.pick(i.title, if (tv) null else i.year, cands) ?: return null
+            // T-233: results but none of them is this title: stored as "not found" like an empty answer. Before, the title
+            // was searched again at every pass and by every card that showed it. A higher MATCH_V retries it.
+            val best = MatchLogic.pick(i.title, if (tv) null else i.year, cands) ?: run {
+                misses.add(k); missTs[k] = System.currentTimeMillis(); dirty = true
+                save(ctx, k, Meta(-1, tv, null, null, null, null, null))
+                return null
+            }
             val m = metaOf(results.getJSONObject(cands.indexOf(best)), tv)
             memPut(k, m)
             save(ctx, k, m)
@@ -311,9 +373,11 @@ object MetaRepo {
     }
 
     /** TMDB search with a cleaned title (without "DE - " & co.); null = no response. */
-    private suspend fun search(i: Item, tv: Boolean): org.json.JSONArray? {
-        val q = URLEncoder.encode(MatchLogic.searchTitle(i.title), "UTF-8")
-        val yr = if (!tv && i.year != null) "&year=${i.year}" else ""
+    private suspend fun search(i: Item, tv: Boolean, title: String? = null, yearOf: Int? = null): org.json.JSONArray? {
+        val q = URLEncoder.encode(title ?: MatchLogic.searchTitle(i.title), "UTF-8")
+        // #218: second try without the year at the end of the title: the year then narrows the search
+        val yr = if (yearOf != null) (if (tv) "&first_air_date_year=$yearOf" else "&year=$yearOf")
+            else if (!tv && i.year != null) "&year=${i.year}" else ""
         val body = get(
             "https://api.themoviedb.org/3/search/${if (tv) "tv" else "movie"}" +
                 "?api_key=${Config.TMDB_KEY}&language=${Lang.tmdb()}&query=$q$yr"
@@ -370,7 +434,10 @@ object MetaRepo {
 
     suspend fun fillCountry(ctx: Context, i: Item) {
         val k = key(i)
-        val m = memGet(k) ?: load(ctx, k) ?: return   // take the full entry, never the slim one (otherwise the description would be lost on the device)
+        // Take the full entry, so the description stays on the device. T-233: when its file is missing or expired, the slim
+        // entry (same TMDB id) is used; before, such a title returned here and came up again at every start, for ever.
+        // The slim entry has no description: marked as not extended, so opening the title still loads it.
+        val m = memGet(k) ?: load(ctx, k) ?: slim[k]?.copy(extended = false) ?: return
         if (m.tmdbId <= 0) return
         if (m.countries.isNotEmpty()) {
             // Country is already on the device but missing in the slim cache: add it there (otherwise the title would come up again at every start)
@@ -378,7 +445,7 @@ object MetaRepo {
             return
         }
         val type = if (m.isTv) "tv" else "movie"
-        val body = get("https://api.themoviedb.org/3/$type/${m.tmdbId}?api_key=${Config.TMDB_KEY}") ?: return
+        val body = get("https://api.themoviedb.org/3/$type/${m.tmdbId}?api_key=${Config.TMDB_KEY}&language=${Lang.tmdb()}") ?: return
         try {
             val o = JSONObject(body)
             val list = ArrayList<String>()
@@ -391,14 +458,22 @@ object MetaRepo {
         }
     }
 
-    suspend fun extended(ctx: Context, i: Item, rematched: Boolean = false): Meta? {
-        if (!enabled()) return providerMeta(ctx, i)
-        val b = basic(ctx, i) ?: return providerMeta(ctx, i)
-        if (b.extended && b.uiLang == Lang.code() && b.checked) return b
+    /**
+     * [needAge] = true only on the detail page (the title was opened): only then is the age rating asked for. In 1.4.4
+     * it was asked for every title that got the focus (slideshow, billboard, rows, search), and every detail stored before
+     * counted as outdated, which made browsing slow. Elsewhere the details come without the age rating.
+     */
+    suspend fun extended(ctx: Context, i: Item, rematched: Boolean = false, needAge: Boolean = false): Meta? {
+        if (!enabled()) return providerMeta(ctx, i, needAge)
+        val b = basic(ctx, i) ?: return providerMeta(ctx, i, needAge)
+        if (MetaFreshLogic.fresh(b.extended, b.uiLang == Lang.code(), b.checked, b.ageChecked, needAge)) return b
         val type = if (b.isTv) "tv" else "movie"
+        // The age rating parts of the TMDB answer only when the title was opened
+        val ratings = if (!needAge) "" else if (b.isTv) ",content_ratings" else ",release_dates"
+        val country = AgeRatingLogic.country(Lang.tmdb())
         val body = getNow(
             "https://api.themoviedb.org/3/$type/${b.tmdbId}?api_key=${Config.TMDB_KEY}" +
-                "&language=${Lang.tmdb()}&append_to_response=external_ids,videos&include_video_language=${Lang.code()},en,null"
+                "&language=${Lang.tmdb()}&append_to_response=external_ids,videos$ratings&include_video_language=${Lang.code()},en,null"
         ) ?: return b
         var m = b
         try {
@@ -413,7 +488,7 @@ object MetaRepo {
                 val seasonsOk = !b.isTv || MatchLogic.seasonsFit(maxSeason, o.optInt("number_of_seasons"))
                 if (!nameOk || !seasonsOk) {
                     val better = rematch(ctx, i, b.tmdbId)
-                    if (better != null && better.tmdbId != b.tmdbId) return extended(ctx, i, rematched = true)
+                    if (better != null && better.tmdbId != b.tmdbId) return extended(ctx, i, rematched = true, needAge = needAge)
                 }
             }
             val genres = ArrayList<String>()
@@ -424,23 +499,36 @@ object MetaRepo {
                 o.optJSONArray("episode_run_time")?.let { if (it.length() > 0) it.getInt(0) else null }
             else o.optInt("runtime").takeIf { it > 0 }
             val imdb = if (b.isTv) o.optJSONObject("external_ids")?.str("imdb_id") else o.str("imdb_id")
-            var trailer: String? = null
+            // Trailer in the app language if TMDB has one, otherwise English, otherwise any (TrailerLogic.pick)
+            val vids = ArrayList<TrailerLogic.Video>()
             o.optJSONObject("videos")?.optJSONArray("results")?.let { v ->
                 for (x in 0 until v.length()) {
                     val e = v.getJSONObject(x)
-                    if (e.optString("site") == "YouTube" && e.optString("type") == "Trailer") {
-                        trailer = e.optString("key"); break
-                    }
+                    vids.add(TrailerLogic.Video(e.optString("key"), e.optString("site"), e.optString("type"),
+                        e.optString("iso_639_1").takeIf { it.isNotBlank() && it != "null" }, e.optBoolean("official")))
                 }
             }
+            val chosen = TrailerLogic.pick(vids, Lang.code())
+            val trailer: String? = chosen?.key
             var ov = o.str("overview")?.takeIf { it.isNotBlank() }
+            if (ov == null && Lang.code() != "en") {
+                // #211: the text may exist for another region of the same language (ar-AE, ar-EG, pt-PT ...): ask the translations
+                ov = getNow("https://api.themoviedb.org/3/$type/${b.tmdbId}/translations?api_key=${Config.TMDB_KEY}")
+                    ?.let { TranslationPickLogic.overview(it, Lang.code(), Lang.tmdb().substringAfter('-', "")) }
+            }
             if (ov == null && Lang.code() != "en") {
                 // TMDB has no text in this language: fetch the English text as a fallback (never keep the text of another language)
                 ov = getNow("https://api.themoviedb.org/3/$type/${b.tmdbId}?api_key=${Config.TMDB_KEY}&language=en-US")
                     ?.let { runCatching { JSONObject(it).str("overview") }.getOrNull() }?.takeIf { it.isNotBlank() }
             }
-            m = b.copy(overview = ov ?: b.overview.takeIf { b.uiLang == Lang.code() }, genres = genres, runtime = runtime,
-                trailerKey = trailer, imdbId = imdb, uiLang = Lang.code(), checked = true)
+            val age = if (needAge) AgeRatingLogic.pick(ageByCountry(o, b.isTv), country) else b.age
+            // T-233: the countries come with this answer; kept, so an opened title needs no extra request for them
+            val countries = ArrayList<String>()
+            if (b.isTv) o.optJSONArray("origin_country")?.let { a -> for (x in 0 until a.length()) countries.add(a.getString(x)) }
+            else o.optJSONArray("production_countries")?.let { a -> for (x in 0 until a.length()) countries.add(a.getJSONObject(x).getString("iso_3166_1")) }
+            m = b.copy(countries = if (countries.isNotEmpty()) countries else b.countries.ifEmpty { listOf("--") },
+                overview = ov ?: b.overview.takeIf { b.uiLang == Lang.code() }, genres = genres, runtime = runtime,
+                trailerKey = trailer, trailerLang = chosen?.lang, imdbId = imdb, uiLang = Lang.code(), checked = true, age = age, ageChecked = needAge || b.ageChecked)
         } catch (e: Exception) {
         }
         if (Config.OMDB_KEY.isNotBlank() && m.imdbId != null) {
@@ -456,7 +544,7 @@ object MetaRepo {
                             if (r.optString("Source") == "Rotten Tomatoes") rt = r.optString("Value")
                         }
                     }
-                    m = m.copy(imdbRating = ir, rtRating = rt)
+                    m = m.copy(imdbRating = ir, rtRating = rt, age = m.age ?: if (needAge) AgeRatingLogic.omdb(o.str("Rated"), country) else null)
                 }
             } catch (e: Exception) {
             }
@@ -465,6 +553,29 @@ object MetaRepo {
         memPut(key(i), m)
         save(ctx, key(i), m)
         return m
+    }
+
+    /**
+     * Age ratings per country from a TMDB detail answer: "content_ratings" for series, "release_dates" for movies.
+     * Unknown or broken parts are skipped.
+     */
+    private fun ageByCountry(o: JSONObject, tv: Boolean): Map<String, String> {
+        val out = HashMap<String, String>()
+        val res = o.optJSONObject(if (tv) "content_ratings" else "release_dates")?.optJSONArray("results") ?: return out
+        for (x in 0 until res.length()) {
+            val r = res.optJSONObject(x) ?: continue
+            val cc = r.optString("iso_3166_1").uppercase()
+            if (cc.isEmpty()) continue
+            val cert = if (tv) r.optString("rating") else {
+                val dates = ArrayList<Pair<Int, String>>()
+                r.optJSONArray("release_dates")?.let { d ->
+                    for (y in 0 until d.length()) d.optJSONObject(y)?.let { dates.add(it.optInt("type") to it.optString("certification")) }
+                }
+                AgeRatingLogic.movieCert(dates)
+            }
+            if (!cert.isNullOrBlank()) out[cc] = cert
+        }
+        return out
     }
 
     private val tvSeasonMem = ConcurrentHashMap<String, List<EpisodeLogic.TmdbSeason>>()

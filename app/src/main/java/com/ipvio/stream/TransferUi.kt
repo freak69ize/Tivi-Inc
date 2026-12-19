@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -21,6 +22,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -51,17 +54,28 @@ internal fun TransferSection(ctx: Context) {
                 if (ok) Handler(Looper.getMainLooper()).postDelayed({ Profiles.restart(ctx) }, 1500)
                 ok
             }
-            crash = { ImportFiles.crashText(ctx) }
+            crash = { phoneDiagReport(ctx) }
         }
     }
     DisposableEffect(Unit) { onDispose { server.stop() } }
-    if (!serving) PillButton("Übertragung im WLAN starten", icon = AIcon.Phone) { serving = server.start() }
+    // Issue 11: the start button is replaced by the block below; give its stop button the focus so the focus is not lost
+    // (it went to the sidebar) and the page scrolls the address and QR code into view
+    val stopReq = remember { FocusRequester() }
+    val startReq = remember { FocusRequester() }
+    var started by remember { mutableStateOf(false) }
+    LaunchedEffect(serving) {
+        if (!serving && !started) return@LaunchedEffect   // page just opened: leave the focus where it is
+        started = true
+        kotlinx.coroutines.delay(50)
+        runCatching { (if (serving) stopReq else startReq).requestFocus() }
+    }
+    if (!serving) PillButton("Übertragung im WLAN starten", Modifier.focusRequester(startReq), icon = AIcon.Phone) { serving = server.start() }
     else {
         Column(
-            Modifier.clip(RoundedCornerShape(DS.RadiusM)).background(Color(0x14FFFFFF)).padding(16.dp),
+            Modifier.clip(RoundedCornerShape(DS.RadiusCard)).background(DS.Overlay1).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            if (ip == null) Text("Das Gerät ist nicht mit einem WLAN verbunden.", color = Color(0xFFFFB86B), fontSize = 16.sp)
+            if (ip == null) Text("Das Gerät ist nicht mit einem WLAN verbunden.", color = DS.Warning, fontSize = 16.sp)
             else {
                 Text("Am Handy (im selben WLAN) öffnen:", color = Muted, fontSize = 15.sp)
                 val addr = "http://$ip:${server.port}/transfer"
@@ -71,9 +85,9 @@ internal fun TransferSection(ctx: Context) {
                     Text("Code", color = Muted, fontSize = 16.sp)
                     Text(server.code, color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold, raw = true)
                 }
-                Text("Altes Gerät: Sicherung herunterladen. Neues Gerät: hier ebenfalls starten und die Datei einspielen. Danach startet die App neu.", color = Muted, fontSize = 14.sp)
+                Text("Altes Gerät: Sicherung herunterladen. Neues Gerät: hier ebenfalls starten und die Datei einspielen. Danach startet die App neu.", color = Muted, fontSize = 15.sp)
             }
-            PillButton("Übertragung beenden") { server.stop(); serving = false }
+            PillButton("Übertragung beenden", Modifier.focusRequester(stopReq)) { server.stop(); serving = false }
         }
     }
     UndoRestoreRow(ctx)
@@ -84,7 +98,7 @@ internal fun TransferSection(ctx: Context) {
 @Composable
 internal fun QrImage(text: String, size: Dp = 160.dp) {
     val m = remember(text) { QrCode.encode(text) } ?: return
-    Canvas(Modifier.size(size).clip(RoundedCornerShape(8.dp)).background(Color.White)) {
+    Canvas(Modifier.size(size).clip(RoundedCornerShape(DS.RadiusCard)).background(Color.White)) {
         val quiet = 2
         val cell = this.size.minDimension / (m.size + quiet * 2)
         for (y in m.indices) for (x in m[y].indices) if (m[y][x])

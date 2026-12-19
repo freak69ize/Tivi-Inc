@@ -21,7 +21,6 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
@@ -33,23 +32,29 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEvent
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 
 @Composable
 fun FilterPill(text: String, active: Boolean, modifier: Modifier = Modifier, icon: FIcon? = null, caret: Boolean = false, aicon: AIcon? = null, raw: Boolean = false, onClick: () -> Unit) {
     var f by remember { mutableStateOf(false) }
     val s by animateFloatAsState(if (f) focusScale(1.06f) else 1f, label = "fp")
-    val shape = RoundedCornerShape(50)
+    val shape = RoundedCornerShape(DS.RadiusField)   // B-132: filter pills are rectangles
     // Consistent with the buttons of the detail page (round 15): slightly transparent with a fine border, selection filled light
     val c = ButtonColors(
-        if (f) DS.FocusFill else if (active) Color(0x4DFFFFFF) else Color(0x33FFFFFF),
+        if (f) DS.FocusFill else if (active) Color.White.copy(alpha = 0.3f) else DS.Overlay3,
         if (f) DS.FocusInk else Color.White
     )
     Box(
-        modifier.graphicsLayer { scaleX = s; scaleY = s }
-            .height(dpx(42))
+        modifier.focusZoom { s }
+            .height(touchHeight(dpx(42)))   // T-224a: 48 real dp on touch
             .clip(shape)
             .background(c.bg)
-            .border(1.dp, if (f) DS.FocusFill else if (active) Color(0xB3FFFFFF) else Color(0x40FFFFFF), shape)
+            .border(1.dp, if (f) DS.FocusFill else if (active) Color.White.copy(alpha = 0.7f) else DS.Overlay4, shape)
             .onFocusChanged { f = it.isFocused }
             .clickable(onClick = onClick)
             .padding(horizontal = dpx(18)),
@@ -64,7 +69,69 @@ fun FilterPill(text: String, active: Boolean, modifier: Modifier = Modifier, ico
     }
 }
 
-private val belowAnchor = object : PopupPositionProvider {
+/**
+ * T-079: filter tile for the Movies and Series header: icon, value in bold, small setting name below (instead of the round pill).
+ * Same focus and click behaviour as [FilterPill]; only used where the tile look is wanted.
+ */
+@Composable
+fun FilterTile(value: String, label: String?, active: Boolean, modifier: Modifier = Modifier, icon: FIcon? = null, caret: Boolean = false, onClick: () -> Unit) {
+    var f by remember { mutableStateOf(false) }
+    val s by animateFloatAsState(if (f) focusScale(1.05f) else 1f, label = "ft")
+    val shape = RoundedCornerShape(DS.RadiusField)   // B-132: filter tiles are rectangles
+    val ink = if (f) DS.FocusInk else Color.White
+    Row(
+        modifier.focusZoom { s }
+            .widthIn(min = dpx(150)).height(touchHeight(dpx(54)))   // T-224a
+            .clip(shape)
+            .background(if (f) DS.FocusFill else if (active) Color.White.copy(alpha = 0.3f) else DS.Overlay2)
+            .border(1.dp, if (f) DS.FocusFill else if (active) Color.White.copy(alpha = 0.7f) else DS.Overlay3, shape)
+            .onFocusChanged { f = it.isFocused }
+            .clickable(onClick = onClick)
+            .padding(horizontal = dpx(14)),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        if (icon != null) FilterIcon(icon, ink, 20.dp)
+        Column(verticalArrangement = Arrangement.Center) {
+            Text(value, color = ink, fontSize = spx(15f), fontWeight = FontWeight.SemiBold, maxLines = 1)
+            if (label != null) Text(label, color = if (f) ink else Muted, fontSize = spx(11f), maxLines = 1)
+        }
+        if (caret) AppIcon(AIcon.Caret, ink, size = 16.dp)
+    }
+}
+
+@Composable
+fun DropdownTile(
+    label: String, value: String, options: List<String>, selected: Int,
+    active: Boolean = false, modifier: Modifier = Modifier, icon: FIcon? = null, onPick: (Int) -> Unit
+) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        FilterTile(value, label, active, modifier, icon, caret = true) { open = true }
+        if (open) OptionPopup(options, selected, { open = false }) { onPick(it); open = false }
+    }
+}
+
+/** T-079: chip for an active filter; OK removes the filter. [close] draws the small cross. */
+@Composable
+fun ActiveChip(text: String, close: Boolean = true, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    var f by remember { mutableStateOf(false) }
+    val shape = RoundedCornerShape(DS.RadiusS)
+    val ink = if (f) DS.FocusInk else Color.White
+    Row(
+        modifier.height(touchHeight(dpx(32))).clip(shape)   // T-224a
+            .background(if (f) DS.FocusFill else DS.Overlay2)
+            .border(1.dp, if (f) DS.FocusFill else DS.Overlay3, shape)
+            .onFocusChanged { f = it.isFocused }
+            .clickable(onClick = onClick)
+            .padding(horizontal = dpx(12)),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Text(text, color = ink, fontSize = spx(13f), maxLines = 1)
+        if (close) AppIcon(AIcon.Close, ink, size = 14.dp)
+    }
+}
+
+internal val belowAnchor = object : PopupPositionProvider {
     override fun calculatePosition(
         anchorBounds: IntRect, windowSize: IntSize, layoutDirection: LayoutDirection, popupContentSize: IntSize
     ): IntOffset {
@@ -88,15 +155,20 @@ fun DropdownPill(
 }
 
 @Composable
-fun OptionPopup(options: List<String>, selected: Int, onDismiss: () -> Unit, icons: List<AIcon?>? = null, onPick: (Int) -> Unit) {
+fun OptionPopup(options: List<String>, selected: Int, onDismiss: () -> Unit, icons: List<AIcon?>? = null, closeOnSide: Boolean = false, onPick: (Int) -> Unit) {
     Popup(popupPositionProvider = belowAnchor, onDismissRequest = onDismiss, properties = PopupProperties(focusable = true)) {
         val fr = remember { FocusRequester() }
         val state = rememberLazyListState(maxOf(selected - 2, 0))
         LaunchedEffect(Unit) { runCatching { fr.requestFocus() } }
-        val shape = RoundedCornerShape(DS.RadiusM)
+        // T-113: 6 dp, no border (docs/DESIGN.md 4.4)
+        val shape = RoundedCornerShape(DS.RadiusCard)
         Column(
             Modifier.width(300.dp).heightIn(max = 340.dp).clip(shape)
-                .background(Surf.copy(alpha = 0.97f)).border(1.dp, DS.Overlay3, shape).padding(8.dp)
+                .background(Surf.copy(alpha = 0.97f)).padding(8.dp)
+                // Playlist lists: Left or Right closes them, like Back (T-077)
+                .then(if (closeOnSide) Modifier.onPreviewKeyEvent { e: KeyEvent ->
+                    if (e.type == KeyEventType.KeyDown && (e.key == Key.DirectionLeft || e.key == Key.DirectionRight)) { onDismiss(); true } else false
+                } else Modifier)
         ) {
             LazyColumn(state = state) {
                 itemsIndexed(options) { i, o ->
@@ -110,21 +182,22 @@ fun OptionPopup(options: List<String>, selected: Int, onDismiss: () -> Unit, ico
 @Composable
 fun OptionRow(text: String, selected: Boolean, modifier: Modifier = Modifier, icon: AIcon? = null, onClick: () -> Unit) {
     var f by remember { mutableStateOf(false) }
-    val shape = RoundedCornerShape(DS.RadiusS)
+    // T-113: white surface with dark ink on focus, like every focused row and button (before: highlight frame)
+    val shape = RoundedCornerShape(DS.RadiusCard)
     Row(
         modifier.fillMaxWidth().clip(shape)
-            .background(if (f) DS.Overlay4 else Color.Transparent)
-            .border(DS.Border, if (f) Accent2 else Color.Transparent, shape)
+            .background(if (f) DS.FocusFill else Color.Transparent)
             .onFocusChanged { f = it.isFocused }
             .clickable(onClick = onClick)
+            .touchTarget()   // T-224a
             .padding(horizontal = 14.dp, vertical = 11.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(Modifier.width(26.dp)) {
-            if (selected) AppIcon(AIcon.Check, Accent2, size = 18.dp)
-            else if (icon != null) AppIcon(icon, if (icon == AIcon.Star) DS.Gold else Muted, size = 18.dp)
+            if (selected) AppIcon(AIcon.Check, if (f) DS.FocusInk else Accent2, size = 18.dp)
+            else if (icon != null) AppIcon(icon, if (f) DS.FocusInk else if (icon == AIcon.Star) DS.Gold else Muted, size = 18.dp)
         }
-        Text(text, color = Color.White, fontSize = 16.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal, maxLines = 1)
+        Text(text, color = if (f) DS.FocusInk else Color.White, fontSize = 16.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal, maxLines = 1)
     }
 }
 
@@ -135,7 +208,7 @@ fun StepButton(plus: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit
     val sc by animateFloatAsState(if (f) focusScale(1.1f) else 1f, label = "step")
     val colors = buttonColors(f, primary = false)
     Box(
-        modifier.size(38.dp).graphicsLayer { scaleX = sc; scaleY = sc }
+        modifier.size(touchHeight(38.dp)).focusZoom { sc }   // T-224a
             .clip(CircleShape)
             .background(colors.bg)
             .onFocusChanged { f = it.isFocused }

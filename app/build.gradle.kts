@@ -36,15 +36,17 @@ android {
         minSdk = 24
         targetSdk = 37
         // Raise both for every release; the GitHub release tag must match versionName (e.g. tag "v1.1").
-        versionCode = 7
-        versionName = "1.4.2"
+        versionCode = 24
+        versionName = "1.5.8"
         // Name under the icon; the debug build overrides it (see buildTypes)
-        manifestPlaceholders["appLabel"] = "IPVIO Stream"
+        manifestPlaceholders["appLabel"] = "Tivi-Inc"
 
         buildConfigField("String", "TMDB_KEY", "\"${secret("TMDB_KEY")}\"")
         buildConfigField("String", "OMDB_KEY", "\"${secret("OMDB_KEY")}\"")
         buildConfigField("String", "GOOGLE_CLIENT_ID", "\"${secretId("GOOGLE_CLIENT_ID")}\"")
         buildConfigField("String", "GOOGLE_CLIENT_SECRET", "\"${secretId("GOOGLE_CLIENT_SECRET")}\"")
+        // Trakt API application (T-031, PKCE: no client secret is issued): empty until set in secrets.properties or as an environment variable
+        buildConfigField("String", "TRAKT_CLIENT_ID", "\"${secretId("TRAKT_CLIENT_ID")}\"")
     }
 
     signingConfigs {
@@ -61,7 +63,7 @@ android {
         // is not overwritten. Both apps can be installed side by side (own data, own name).
         debug {
             applicationIdSuffix = ".test"
-            manifestPlaceholders["appLabel"] = "IPVIO Stream"
+            manifestPlaceholders["appLabel"] = "Tivi-Inc"
         }
         release {
             if (hasKeystore) signingConfig = signingConfigs.getByName("release")
@@ -74,6 +76,21 @@ android {
                 // kotlin.text class, in androidx.startup.InitializationProvider); during 1.2 a build with com.ipvio.** in the
                 // scope (12.7 MB) did not start either (cause unknown, see ADR 0001).
                 // Rollback: set enable = false (this one line).
+                enable = true
+            }
+        }
+        // T-318a: local measurement build. Optimized like the release (R8, not debuggable, baseline profile used), but signed with
+        // the debug key and with the test app ID, so it installs next to the normal app and over the debug test app of the same CI
+        // run (same debug key). BuildConfig.DEBUG is false, so it behaves like the app for users (database mode only for lists too
+        // big for memory, no main-thread database guard); only the test hooks accept it (TestBuildLogic: automatic device test,
+        // load profile, billboard mask). Used to measure the real start time; never published as a release.
+        create("bench") {
+            initWith(getByName("release"))
+            applicationIdSuffix = ".test"
+            manifestPlaceholders["appLabel"] = "Tivi-Inc"
+            signingConfig = signingConfigs.getByName("debug")
+            matchingFallbacks += listOf("release")
+            optimization {
                 enable = true
             }
         }
@@ -103,8 +120,13 @@ dependencies {
     // MPEG-DASH (.mpd) streams; without it Media3 throws IllegalStateException when such a stream is opened
     implementation("androidx.media3:media3-exoplayer-dash:1.11.1")
     implementation("androidx.media3:media3-ui:1.11.1")
+    // MetadataRetriever: reads the tracks of a stream from its header for the detail page (MediaProbe.kt, T-033)
+    implementation("androidx.media3:media3-inspector:1.11.1")
     // Software audio decoder (AC3/E-AC3/DTS ...) for headphones/Bluetooth, see SoftAudio.kt. GPL-3.0 – the reason the app is GPL-3.0.
     implementation("org.jellyfin.media3:media3-ffmpeg-decoder:1.9.0+1")
+
+    // T-049e: VPN with WireGuard (official tunnel library, Apache-2.0; runs the Go backend and the VpnService). See AppVpn.kt
+    implementation("com.wireguard.android:tunnel:1.0.20230706")
 
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     implementation("io.coil-kt:coil-compose:2.7.0")

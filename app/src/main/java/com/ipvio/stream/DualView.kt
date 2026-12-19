@@ -47,7 +47,7 @@ import androidx.media3.ui.PlayerView
  * Note: many providers allow only one connection per login – then the second stream drops and the app reports it.
  */
 @Composable
-internal fun SecondStream(item: Item, split: Boolean, audioOn: Boolean, modifier: Modifier, small: Boolean = false) {
+internal fun SecondStream(item: Item, split: Boolean, audioOn: Boolean, modifier: Modifier, small: Boolean = false, grid: Boolean = false, startDelayMs: Long = 0L) {
     val ctx = LocalContext.current
     var failed by remember { mutableStateOf(false) }
     // Hint for the user: why it failed and what to try (shown below the message)
@@ -57,18 +57,24 @@ internal fun SecondStream(item: Item, split: Boolean, audioOn: Boolean, modifier
     var retryTick by remember { mutableIntStateOf(0) }
     // small = tile of the multi view: lowest load (small picture, small buffer), because up to four players run at once
     val p = remember {
+        PlayerHandover.releaseKept("second player")   // T-342b (b4): no other player while one is kept
         runCatching {
             val http = DefaultHttpDataSource.Factory()
                 .setAllowCrossProtocolRedirects(true)
                 .setConnectTimeoutMs(10_000)
                 .setReadTimeoutMs(15_000)
+            // T-222: PiP and split get a byte limit on low-RAM boxes (PreviewBufferLogic); the same values as before elsewhere
+            val bp = PreviewBufferLogic.secondStream(Mem.tier(ctx), small)
             val lc = DefaultLoadControl.Builder()
-                .setBufferDurationsMs(if (small) 3_000 else 4_000, if (small) 12_000 else 15_000, 1_000, 2_000)
-                .apply { if (small) setTargetBufferBytes(4 * 1024 * 1024) }
+                .setBufferDurationsMs(bp[0], bp[1], bp[2], bp[3])
+                .apply { if (bp[4] > 0) setTargetBufferBytes(bp[4]) }
+                // T-222: PiP/split on a low-RAM box always fills its minimum seconds first, so a high bitrate does not leave
+                // a cushion of 2 s under the byte limit; above the minimum the byte limit applies
+                .apply { if (PreviewBufferLogic.secondStreamTimeFirst(Mem.tier(ctx), small)) setPrioritizeTimeOverSizeThresholds(true) }
                 .build()
             ExoPlayer.Builder(ctx, SoftAudio.factory(ctx))
                 .setLoadControl(lc)
-                .setMediaSourceFactory(DefaultMediaSourceFactory(ctx).setDataSourceFactory(HostFailover.DataSourceWrapper.Factory(DefaultDataSource.Factory(ctx, http))))
+                .setMediaSourceFactory(DefaultMediaSourceFactory(ctx).setDataSourceFactory(HostFailover.DataSourceWrapper.Factory(DefaultDataSource.Factory(ctx, PlayerUaHttp.wrap(ctx, http)))))
                 .build()
                 .also {
                     it.addListener(object : Player.Listener {
@@ -81,21 +87,25 @@ internal fun SecondStream(item: Item, split: Boolean, audioOn: Boolean, modifier
                 }
         }.getOrNull()
     }
-    DisposableEffect(Unit) { onDispose { runCatching { p?.release() } } }
+    // Stop first: the second picture's sound ends at once when it leaves (T-051)
+    DisposableEffect(Unit) { onDispose { runCatching { p?.stop() }; runCatching { p?.release() } } }
     // Limit resolution: SD is enough in the small window, split at most 720p
     // Multi view (small): the tile with sound gets a bit more, the muted one stays light (less load, less lag)
-    LaunchedEffect(split, small, audioOn) {
+    // grid (T-053, four tiles): every tile stays light; the tile with sound may be a little larger
+    LaunchedEffect(split, small, audioOn, grid) {
         runCatching {
             if (p != null) p.trackSelectionParameters = p.trackSelectionParameters.buildUpon()
                 .setMaxVideoSize(
-                    if (small) (if (audioOn) 960 else 640) else if (split) 1280 else 854,
-                    if (small) (if (audioOn) 540 else 360) else if (split) 720 else 480
+                    if (grid) (if (audioOn) 854 else 640) else if (small) (if (audioOn) 960 else 640) else if (split) 1280 else 854,
+                    if (grid) (if (audioOn) 480 else 360) else if (small) (if (audioOn) 540 else 360) else if (split) 720 else 480
                 )
-                .setMaxVideoBitrate(if (small) (if (audioOn) 3_500_000 else 1_200_000) else Int.MAX_VALUE)
+                .setMaxVideoBitrate(if (grid) (if (audioOn) 2_000_000 else 800_000) else if (small) (if (audioOn) 3_500_000 else 1_200_000) else Int.MAX_VALUE)
                 .build()
         }
     }
     LaunchedEffect(item.url, retryTick) {
+        // Staggered start (T-053): the tiles of a grid do not all open their connections at the same moment
+        if (startDelayMs > 0 && retryTick == 0) kotlinx.coroutines.delay(startDelayMs)
         if (retryTick > 0) kotlinx.coroutines.delay(1_500) else { retries = 0; tip = "" }
         failed = false
         // Stalker portal: fetch the real address from the portal only now
@@ -103,8 +113,8 @@ internal fun SecondStream(item: Item, split: Boolean, audioOn: Boolean, modifier
         if (p == null || playUrl == null || !openStream(p, playUrl, C.TIME_UNSET)) failed = true
     }
     LaunchedEffect(audioOn) { runCatching { p?.volume = if (audioOn) 1f else 0f } }
-    val shape = RoundedCornerShape(if (split) 0.dp else 10.dp)
-    Box(modifier.clip(shape).background(Color.Black).border(if (split) 0.dp else 2.dp, if (audioOn) Accent2 else Color(0x66FFFFFF), shape)) {
+    val shape = RoundedCornerShape(if (split) 0.dp else DS.RadiusCard)
+    Box(modifier.clip(shape).background(Color.Black).border(if (split) 0.dp else 2.dp, if (audioOn) Accent2 else Color.White.copy(alpha = 0.4f), shape)) {
         AndroidView(
             factory = { c ->
                 PlayerView(c).apply {
@@ -116,15 +126,15 @@ internal fun SecondStream(item: Item, split: Boolean, audioOn: Boolean, modifier
             modifier = Modifier.fillMaxSize()
         )
         Row(
-            Modifier.align(Alignment.TopStart).padding(8.dp).clip(RoundedCornerShape(6.dp)).background(Color(0x99000000)).padding(horizontal = 8.dp, vertical = 3.dp),
+            Modifier.align(Alignment.TopStart).padding(8.dp).clip(RoundedCornerShape(DS.RadiusPillPercent)).background(Tok.GlassStrong).padding(horizontal = 10.dp, vertical = 3.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(raw = true, text = (if (audioOn) "♪ " else "") + item.title, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        if (failed) Box(Modifier.fillMaxSize().background(Color(0xAA000000)), contentAlignment = Alignment.Center) {
+        if (failed) Box(Modifier.fillMaxSize().background(DS.Scrim), contentAlignment = Alignment.Center) {
             Column(Modifier.padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Text("Zusatzbild nicht abspielbar", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                if (tip.isNotEmpty()) Text(tip, color = Color(0xFFD0D0D6), fontSize = 12.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center, maxLines = 4)
+                if (tip.isNotEmpty()) Text(tip, color = Tok.TextMid, fontSize = 12.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center, maxLines = 4)
             }
         }
     }

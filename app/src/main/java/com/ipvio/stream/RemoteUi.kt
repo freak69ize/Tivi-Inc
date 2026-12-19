@@ -1,5 +1,6 @@
 package com.ipvio.stream
 
+import androidx.compose.foundation.border
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -8,9 +9,12 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -32,7 +36,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import kotlinx.coroutines.delay
 
 /** State of the "Phone search" display (button at the bottom of the sidebar, card with QR code above everything). */
 object RemoteUi {
@@ -50,9 +53,9 @@ fun RemoteOverlay(modifier: Modifier = Modifier) {
     val server = remember { RemoteHub.start(ctx) }
     fun close() { RemoteUi.show = false }
     BackHandler { close() }
-    LaunchedEffect(Unit) { delay(150); runCatching { focus.requestFocus() } }
+    LaunchedEffect(Unit) { focusSoon(FocusSwapLogic.waitMs(150)) { runCatching { focus.requestFocus() }.getOrDefault(false) } }   // T-230 (C2): as soon as it can take the focus
     androidx.compose.foundation.layout.Box(
-        modifier.fillMaxSize().background(Color(0xCC000000))
+        modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.8f))
             // Back closes the card with ONE press, whatever has the focus (the BackHandler alone needed two presses on the Fire TV)
             .onPreviewKeyEvent { ev ->
                 if (ev.key == Key.Back) { if (ev.type == KeyEventType.KeyDown) close(); true } else false
@@ -61,13 +64,15 @@ fun RemoteOverlay(modifier: Modifier = Modifier) {
         contentAlignment = Alignment.Center
     ) {
         Column(
-            Modifier.widthIn(max = 640.dp).clip(RoundedCornerShape(DS.RadiusM)).background(Color(0xFF0F1730)).padding(28.dp),
+            Modifier.widthIn(max = 640.dp).clip(RoundedCornerShape(DS.RadiusPanel)).background(Tok.GlassStrong).border(DS.Line, DS.Hairline, RoundedCornerShape(DS.RadiusPanel))
+                .then(if (SettingsTouchLogic.cardScrolls(isTouch())) Modifier.heightIn(max = 460.dp).verticalScroll(rememberScrollState()) else Modifier)   // T-224j (P2)
+                .padding(28.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Text("Mit dem Handy suchen", color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.ExtraBold)
-            if (ip == null) Text("Das Gerät ist nicht mit einem WLAN verbunden.", color = Color(0xFFFFB86B), fontSize = 17.sp)
-            else if (server == null) Text("Der Server konnte nicht gestartet werden.", color = Color(0xFFFFB86B), fontSize = 17.sp)
+            if (ip == null) Text("Das Gerät ist nicht mit einem WLAN verbunden.", color = DS.Warning, fontSize = 17.sp)
+            else if (server == null) Text("Der Server konnte nicht gestartet werden.", color = DS.Warning, fontSize = 17.sp)
             else {
                 val addr = "http://$ip:${server.port}/r?code=${server.code}"
                 QrImage(addr, 280.dp)
@@ -79,7 +84,7 @@ fun RemoteOverlay(modifier: Modifier = Modifier) {
                 }
                 Text(
                     "Suche und starte Filme, Serien und Sender am Handy. Handy und Fernseher müssen im selben WLAN sein.",
-                    color = Muted, fontSize = 14.sp
+                    color = Muted, fontSize = 15.sp
                 )
             }
             PillButton("Schließen", Modifier.focusRequester(focus), light = true) { close() }

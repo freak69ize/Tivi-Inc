@@ -20,6 +20,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -36,12 +38,32 @@ import kotlinx.coroutines.coroutineScope
  * The delay holds notifications back in case you watch the game itself with a delay (IPTV often lags 20–60 s).
  */
 object SportAlerts {
-    class Alert(val title: String, val text: String)
+    /** [game] = the game of a kick-off or score alert; OK then jumps to a channel that shows it (T-049a). */
+    class Alert(val title: String, val text: String, val game: SportData.Game? = null)
+
+    /** Live channels of the playlist, set by the app scaffold (for [jumpTarget]). */
+    @Volatile var liveChannels: List<Item> = emptyList()
+
+    /** The channel that shows the game of the alert on screen, or null (no game, switched off, no matching channel). */
+    fun jumpTarget(a: Alert?): Item? {
+        val g = a?.game ?: return null
+        if (!SportHubPrefs.jumpOnAlert) return null
+        return SportWatch.channels(g, liveChannels).firstOrNull()
+    }
+
+    /** OK pressed while an alert is on screen: open the channel. true = the key was used. */
+    fun jump(): Boolean {
+        val a = current ?: return false
+        val ch = jumpTarget(a) ?: return false
+        current = null
+        AppNav.openChannel = ch.id
+        return true
+    }
 
     var current by mutableStateOf<Alert?>(null)
     var enabled by mutableStateOf(true)
     var delaySec by mutableIntStateOf(30)
-    val DELAYS = listOf(0, 30, 60)
+    val DELAYS = listOf(0, 30, 60, 90, 120)
     // Mini score (window in the corner while one of your teams plays live)
     var miniOn by mutableStateOf(false)
     /** 0 = top left, 1 = top right, 2 = bottom left, 3 = bottom right */
@@ -70,6 +92,47 @@ object SportAlerts {
     fun clearPins(c: Context) { pinned.clear(); savePins(c) }
     private fun savePins(c: Context) { prefs(c).edit().putString("pinned", pinned.joinToString("\n")).apply() }
 
+    /** Games whose alerts are switched off (key "league|id" -> label). T-151. */
+    val mutedGames = androidx.compose.runtime.mutableStateMapOf<String, String>()
+    /** Teams whose alerts are switched off (team key -> team name). T-151. */
+    val mutedTeams = androidx.compose.runtime.mutableStateMapOf<String, String>()
+    /** True when the alerts for this game are switched off, for the game itself or for one of its teams. */
+    fun isMuted(g: SportData.Game) = SportAlertMuteLogic.isMuted(g.key, SportFavs.key(g.home), SportFavs.key(g.away), mutedGames.keys, mutedTeams.keys)
+    fun isGameMuted(key: String) = key in mutedGames
+    fun isTeamMuted(key: String) = key in mutedTeams
+    /** Switches the alerts of one game on or off. Stored in the same preference file as the other alert settings. */
+    fun setGameMute(c: Context, key: String, label: String, muted: Boolean) {
+        init(c)
+        if (muted) mutedGames[key] = label.replace('\t', ' ').replace('\n', ' ') else mutedGames.remove(key)
+        prefs(c).edit().putString("mutedGames", SportAlertMuteLogic.encode(mutedGames.toMap())).apply()
+    }
+    /** Switches the alerts of one team on or off. Blank team names are ignored. */
+    fun setTeamMute(c: Context, key: String, name: String, muted: Boolean) {
+        init(c)
+        if (key.isBlank()) return
+        if (muted) mutedTeams[key] = name.replace('\t', ' ').replace('\n', ' ') else mutedTeams.remove(key)
+        prefs(c).edit().putString("mutedTeams", SportAlertMuteLogic.encode(mutedTeams.toMap())).apply()
+    }
+
+    /**
+     * T-262f (D5): reminders for single games and broadcasts ("Remind me", Menu key). Stored as the new key `reminders` of the alert file,
+     * see [SportReminderLogic]. A reminder shows as an alert about ten minutes before the start, also when the other alerts are off.
+     */
+    val reminders = androidx.compose.runtime.mutableStateMapOf<String, SportReminderLogic.Reminder>()
+    /** T-262h: "Reminder for games you marked" switch (new key `remindersOn` of the alert file, on by default, see [SportQuickLogic]). */
+    var remindersOn by mutableStateOf(true)
+    fun setRemindersOn(c: Context, v: Boolean) { init(c); remindersOn = v; prefs(c).edit().putBoolean("remindersOn", v).apply() }
+    fun hasReminder(key: String): Boolean = reminders.containsKey(key)
+    private fun saveReminders(c: Context) { prefs(c).edit().putString("reminders", SportReminderLogic.encode(reminders.values)).apply() }
+    /** Sets or removes the reminder of [key]; true = it is set now. */
+    fun toggleReminder(c: Context, key: String, start: Long, label: String): Boolean {
+        init(c)
+        val list = SportReminderLogic.toggle(reminders.values.toList(), SportReminderLogic.Reminder(key, start, label))
+        reminders.clear(); list.forEach { reminders[it.key] = it }
+        saveReminders(c)
+        return reminders.containsKey(key)
+    }
+
     /** Running games of your teams (for the mini window). */
     var live by mutableStateOf<List<SportData.Game>>(emptyList())
     /** When setting up, the window shows an example even if nothing is running. */
@@ -82,6 +145,7 @@ object SportAlerts {
     fun init(c: Context) {
         if (inited) return
         inited = true
+        SportHubPrefs.init(c)
         enabled = prefs(c).getBoolean("on", true)
         delaySec = prefs(c).getInt("delay", 30).takeIf { it in DELAYS } ?: 30
         miniOn = prefs(c).getBoolean("mini", false)
@@ -91,6 +155,10 @@ object SportAlerts {
         miniTime = prefs(c).getBoolean("mtime", true)
         miniLayout = prefs(c).getInt("mlayout", 0).coerceIn(0, 2)
         pinned.clear(); pinned.addAll((prefs(c).getString("pinned", "") ?: "").split("\n").filter { it.isNotBlank() })
+        mutedGames.clear(); mutedGames.putAll(SportAlertMuteLogic.decode(prefs(c).getString("mutedGames", "") ?: ""))
+        mutedTeams.clear(); mutedTeams.putAll(SportAlertMuteLogic.decode(prefs(c).getString("mutedTeams", "") ?: ""))
+        remindersOn = SportQuickLogic.remindersOn(if (prefs(c).contains("remindersOn")) prefs(c).getBoolean("remindersOn", true) else null)
+        reminders.clear(); SportReminderLogic.decode(prefs(c).getString("reminders", "")).forEach { reminders[it.key] = it }
     }
 
     fun setMini(c: Context, on: Boolean = miniOn, pos: Int = miniPos, size: Int = miniSize, names: Boolean = miniNames, time: Boolean = miniTime, layout: Int = miniLayout) {
@@ -114,6 +182,15 @@ object SportAlerts {
         val soonDone = HashSet<String>()
         coroutineScope {
             while (true) {
+                // T-262f: reminders of single games and broadcasts, independent of the team alerts below
+                val nowR = System.currentTimeMillis() / 1000
+                val dueR = SportReminderLogic.dueIf(remindersOn, reminders.values, nowR)
+                val gone = dueR + SportReminderLogic.stale(reminders.values, nowR)
+                if (gone.isNotEmpty()) {
+                    gone.forEach { reminders.remove(it.key) }
+                    saveReminders(c)
+                    dueR.forEachIndexed { i, r -> launch { post(Alert(Lang.tr("Erinnerung"), r.label + "  ·  " + hhmm(r.start), SportFeed.latest[r.key]), i * 10) } }
+                }
                 if ((enabled || miniOn) && (SportFavs.keys.isNotEmpty() || pinned.isNotEmpty())) {
                     val ymd = SportData.ymd(0, General.zone())
                     val favOn = SportFavs.keys.isNotEmpty()
@@ -134,15 +211,15 @@ object SportAlerts {
                         val prev = last[id]
                         last[id] = Snap(g.state, h, a)
                         val line = g.home.short + " " + (h ?: 0) + " : " + (a ?: 0) + " " + g.away.short
-                        if (!enabled) continue
+                        if (!enabled || isMuted(g)) continue
                         if (g.state == 0 && g.start - now in 0..600 && soonDone.add(id)) {
                             post(Alert(Lang.tr("Dein Team spielt gleich"), g.home.short + " – " + g.away.short + "  ·  " + hhmm(g.start)), 0)
                         }
                         if (prev == null) continue
                         if (prev.state == 0 && g.state == 1) {
-                            post(Alert(Lang.tr("Dein Team spielt jetzt"), g.home.short + " – " + g.away.short + "  ·  " + g.league), 0)
+                            post(Alert(Lang.tr("Dein Team spielt jetzt"), g.home.short + " – " + g.away.short + "  ·  " + g.league, g), 0)
                         } else if (g.state == 1 && prev.state == 1 && (prev.h != h || prev.a != a)) {
-                            launch { post(Alert(Lang.tr("Punkte!"), line), delaySec) }
+                            launch { post(Alert(Lang.tr("Punkte!"), line, g), delaySec) }
                         }
                     }
                 } else { last.clear(); live = emptyList() }
@@ -163,14 +240,28 @@ object SportAlerts {
 @Composable
 fun SportAlertHost() {
     val a = SportAlerts.current
-    if (a != null) Box(Modifier.fillMaxSize().padding(top = 28.dp, end = 36.dp), contentAlignment = Alignment.TopEnd) {
+    // T-116 (DESIGN.md 4.4): glass pill at the bottom, centred, like a toast (before: box at the top right with an accent frame)
+    if (a != null) Box(Modifier.fillMaxSize().padding(bottom = 48.dp), contentAlignment = Alignment.BottomCenter) {
+        // T-224k (T1): on touch a tap on the card jumps to the game (no focus involved); TV keeps OK only
+        val touch = isTouch()
+        val canJump = androidx.compose.runtime.remember(a, SportWatch.version, SportWatch.sportReady) { SportAlerts.jumpTarget(a) } != null
         Column(
-            Modifier.widthIn(max = 460.dp).clip(RoundedCornerShape(DS.RadiusM)).background(Color(0xF2141418))
-                .border(2.dp, Accent1, RoundedCornerShape(DS.RadiusM)).padding(horizontal = 20.dp, vertical = 14.dp),
+            Modifier.widthIn(max = 640.dp).clip(RoundedCornerShape(DS.RadiusField)).background(Tok.GlassStrong)
+                .border(DS.Line, DS.GlassLine, RoundedCornerShape(DS.RadiusField))
+                .then(
+                    if (SportTouchLogic.alertTapJumps(touch, canJump)) Modifier.pointerInput(a) { detectTapGestures { SportAlerts.jump() } }
+                    else Modifier
+                )
+                .padding(horizontal = 32.dp, vertical = 14.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             Text(a.title, color = Accent2, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold)
             Text(raw = true, text = a.text, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            // T-049a: OK jumps to the game when a channel for it is known
+            if (canJump) {
+                Text(SportTouchLogic.alertHint(touch), color = Accent2, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+            }
         }
     }
     val games = SportAlerts.live
@@ -180,8 +271,8 @@ fun SportAlertHost() {
         val shown = games.take(SportAlerts.MAX_GAMES)
         @Composable
         fun card(content: @Composable () -> Unit) = Box(
-            Modifier.clip(RoundedCornerShape(DS.RadiusM)).background(Color(0xE6141418)).border(1.dp, Color(0x33FFFFFF), RoundedCornerShape(DS.RadiusM))
-                .padding(horizontal = (14 * k).dp, vertical = (10 * k).dp)
+            Modifier.clip(RoundedCornerShape(DS.RadiusField)).background(Tok.GlassStrong).border(DS.Line, DS.GlassLine, RoundedCornerShape(DS.RadiusField))
+                .padding(horizontal = (22 * k).dp, vertical = (10 * k).dp)
         ) { content() }
         if (SportAlerts.miniLayout == 2 && shown.size > 1) {
             // Spread over the screen: each game in its own corner (the picture edge in the middle stays free)
@@ -213,16 +304,16 @@ fun ScoreOverlayDialog(onClose: () -> Unit) {
     androidx.compose.ui.window.Dialog(onDismissRequest = onClose, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
         (androidx.compose.ui.platform.LocalView.current.parent as? androidx.compose.ui.window.DialogWindowProvider)?.window?.setDimAmount(0.25f)
         val first = androidx.compose.runtime.remember { androidx.compose.ui.focus.FocusRequester() }
-        androidx.compose.runtime.LaunchedEffect(Unit) { delay(120); runCatching { first.requestFocus() } }
+        androidx.compose.runtime.LaunchedEffect(Unit) { focusSoon(FocusSwapLogic.waitMs(120)) { runCatching { first.requestFocus() }.getOrDefault(false) } }   // T-230 (C2): as soon as it can take the focus
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             Column(
-                Modifier.widthIn(max = 760.dp).clip(RoundedCornerShape(DS.RadiusL)).background(Color(0xF2141418)).padding(22.dp),
+                Modifier.widthIn(max = 760.dp).clip(RoundedCornerShape(DS.RadiusPanel)).background(Tok.GlassStrong).border(DS.Line, DS.Hairline, RoundedCornerShape(DS.RadiusPanel)).padding(22.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Text("Score-Overlay", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
                 @Composable
                 fun row(label: String, content: @Composable () -> Unit) = androidx.compose.foundation.layout.Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(label, color = Color(0xFFA0A6B8), fontSize = 15.sp, modifier = Modifier.widthIn(min = 100.dp))
+                    Text(label, color = Muted, fontSize = 15.sp, modifier = Modifier.widthIn(min = 100.dp))
                     content()
                 }
                 androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {

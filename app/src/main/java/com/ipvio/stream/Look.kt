@@ -25,7 +25,13 @@ object Look {
     const val BRAND_NAVY = 0x0B0F19
     /** Default: IPVIO green on navy (round 13e: the design colors were removed again). */
     const val DEFAULT_ACCENT = 0
-    const val DEFAULT_BG = 0
+    /**
+     * T-126 (DESIGN.md 2.1): default background of a NEW install is "Tiefblau" (#070B14), index 4 in [BGS].
+     * Whoever already has a stored choice keeps it; see [LookDefaultsLogic].
+     */
+    const val DEFAULT_BG = LookDefaultsLogic.NEW_DEFAULT_BG
+    /** Background index before T-126 ("IPVIO Navy"): used when an old install has no stored value. */
+    const val LEGACY_BG = LookDefaultsLogic.LEGACY_BG
 
     val ACCENTS = listOf(
         AccentPreset("IPVIO", BRAND_GREEN, BRAND_GREEN_HI),
@@ -39,7 +45,9 @@ object Look {
         AccentPreset("Eisblau", 0x0E7490, 0x67E8F9),
         AccentPreset("Limette", 0x4D7C0F, 0xBEF264),
         AccentPreset("Purpur", 0x7E22CE, 0xE879F9),
-        AccentPreset("Schiefer", 0x475569, 0xE2E8F0)
+        // T-215: lighter than before (#475569 / #E2E8F0): colour 1 reaches 3:1 on every background (text on it turns dark),
+        // colour 2 is no longer almost white, so it is not mistaken for the white focus. Same position, so stored choices stay.
+        AccentPreset("Schiefer", 0x7C8BA1, 0xB8C2D0)
     )
     /** Color swatches for the custom color (2 rows of 10). */
     val SWATCHES = listOf(
@@ -88,8 +96,15 @@ object Look {
     /** Custom color 2 (highlight, text and frame on the background); -1 = automatic from color 1. */
     var custom2 by mutableIntStateOf(-1)
     var bgIdx by mutableIntStateOf(DEFAULT_BG)
-    var motion by mutableIntStateOf(2)
+    /** Animation level chosen in Settings > "Design and color" (0 off, 1 subtle, 2 normal); stored as `look_motion`. */
+    var motionChoice by mutableIntStateOf(2)
+    /** T-070: the level in use: "Off" while "Device performance" is "Weak device", otherwise the choice. */
+    val motion: Int get() = if (DevicePerf.reduceVisuals) 0 else motionChoice
     var uiScale by mutableIntStateOf(DEFAULT_SCALE)
+    /** T-212: chosen style (`look_style`, see [StyleLogic]); [StyleLogic.IPVIO] = today's look. */
+    var styleIdx by mutableIntStateOf(StyleLogic.IPVIO)
+    /** The active style with its treatments (quick tile tone, kicker bar). */
+    val style: StyleLogic.Style get() = StyleLogic.of(styleIdx)
 
     private fun bgRgb(): Int = BGS[bgIdx.coerceIn(0, BGS.lastIndex)].bg
 
@@ -113,6 +128,8 @@ object Look {
     val surf2: Color get() = c(BGS[bgIdx.coerceIn(0, BGS.lastIndex)].surf2)
     val accent1: Color get() = c(fillRgb())
     val accent2: Color get() = c(highRgb())
+    /** T-215: accent marks on the page (icons, lines, stripes, selected borders): colour 1, or colour 2 where colour 1 is too dark. */
+    val accentMark: Color get() = c(ThemeMath.markRgb(fillRgb(), highRgb(), bgRgb()))
     /** Text on color-1 surfaces (white or navy, whichever is readable). */
     val onAccent: Color get() = c(ThemeMath.onAccent(fillRgb()))
 
@@ -128,8 +145,8 @@ object Look {
         return LookPalette(c(b.bg), c(b.surf), c(b.surf2), c(fill), c(high), c(ThemeMath.onAccent(fill)))
     }
 
-    fun reset() { accentIdx = DEFAULT_ACCENT; custom = BRAND_GREEN; custom2 = -1; bgIdx = DEFAULT_BG; motion = 2; uiScale = DEFAULT_SCALE }
+    fun reset() { accentIdx = DEFAULT_ACCENT; custom = BRAND_GREEN; custom2 = -1; bgIdx = DEFAULT_BG; motionChoice = 2; uiScale = DEFAULT_SCALE; styleIdx = StyleLogic.IPVIO }
 }
 
 /** Focus enlargement, depending on the chosen animation level. */
-fun focusScale(target: Float): Float = ThemeMath.focusScale(target, Look.motion)
+fun focusScale(target: Float): Float = if (BbSwitch.off(BillboardPerfLogic.NO_CARD_ZOOM)) 1f else ThemeMath.focusScale(target, Look.motion)

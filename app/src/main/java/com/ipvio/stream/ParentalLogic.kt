@@ -20,6 +20,22 @@ object ParentalLogic {
     fun validPin(pin: String): Boolean = pin.length == 4 && pin.all { it in '0'..'9' }
 
     fun check(pin: String, salt: String, expected: String): Boolean = validPin(pin) && hash(pin, salt) == expected
+
+    /** T-078: a new PIN is confirmed when both entries are valid and equal. */
+    fun confirmed(first: String, second: String): Boolean = validPin(first) && first == second
+
+    /**
+     * the profiles whose PIN a change from [from] to [to] asks for, in this order: the locked profile that is left
+     * ([fromLocked], the rule before), then the profile that is opened when it has a PIN ([toHasPin]). Before, nothing
+     * asked for the second one, although the settings say that a profile with a PIN opens only with that PIN.
+     */
+    fun pinsToSwitch(from: Int, to: Int, fromLocked: Boolean, toHasPin: Boolean): List<Int> {
+        if (from == to) return emptyList()
+        val out = ArrayList<Int>(2)
+        if (fromLocked) out.add(from)
+        if (toHasPin) out.add(to)
+        return out
+    }
 }
 
 /** Protection against guessing the PIN: after [maxFails] failed attempts, input is locked for [lockMs]. */

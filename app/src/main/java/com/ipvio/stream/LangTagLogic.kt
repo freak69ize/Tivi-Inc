@@ -20,14 +20,27 @@ object LangTagLogic {
      */
     const val NO_LIVE = "~live"
     const val NO_VOD = "~vod"
-    val PSEUDO = setOf(NO_LIVE, NO_VOD)
+    /** #151: "Combine seasons" is on. Travels in the same set so a change makes the stored cache invalid. */
+    const val MERGE_SEASONS = "~merge"
+    val PSEUDO = setOf(NO_LIVE, NO_VOD, MERGE_SEASONS)
+
+    /**
+     * T-109c: the content choice of a playlist (categories the user left out) travels in the same set as one more pseudo
+     * code `~cut:<id>` (see [CategoryCut]). A changed choice has another id, so a stored cache or database made with the
+     * old choice is not used. Every pseudo code starts with "~"; no language code does.
+     */
+    const val CUT_PREFIX = "~cut:"
+    fun isPseudo(code: String): Boolean = code.startsWith("~")
 
     /** Is an entry of this language and kind left out? */
     fun hides(hidden: Set<String>, lang: String, kind: Kind): Boolean =
         lang in hidden || (if (kind == Kind.LIVE) NO_LIVE in hidden else NO_VOD in hidden)
 
+    /** Is [word] (any case) a known language or country code of [CODES]? Used by `MatchLogic.searchTitle` (T-227e); [CODES] itself stays private. */
+    fun isCode(word: String): Boolean = CODES.containsKey(word.uppercase())
+
     /** Abbreviation → language. Ambiguous abbreviations (IN, AL, NO, CA, SE, BE, MY) deliberately left out: "beIN Sports", "Al Jazeera" … */
-    private val CODES = mapOf(
+    internal val CODES = mapOf(
         "DE" to "de", "GER" to "de", "DEU" to "de", "AT" to "de", "CH" to "de",
         "EN" to "en", "ENG" to "en", "UK" to "en", "GB" to "en", "US" to "en", "USA" to "en",
         "TR" to "tr", "TUR" to "tr",
@@ -84,7 +97,9 @@ object LangTagLogic {
         "PERSIAN" to "fa", "IRAN" to "fa", "AFGHAN" to "fa",
         "UKRAINE" to "uk", "BULGARIA" to "bg", "HUNGARY" to "hu",
         "SWEDEN" to "sv", "DENMARK" to "da", "NORWAY" to "nb", "FINLAND" to "fi",
-        "PAKISTAN" to "ur", "VIETNAM" to "vi", "THAILAND" to "th", "PHILIPPINES" to "tl"
+        "PAKISTAN" to "ur", "VIETNAM" to "vi", "THAILAND" to "th", "PHILIPPINES" to "tl",
+        // #222: Indian languages by whole word only (the short codes MAR, PAN, TEL, KAN are ordinary words and names)
+        "TAMIL" to "ta", "TELUGU" to "te", "KANNADA" to "kn", "GUJARATI" to "gu", "MARATHI" to "mr", "PUNJABI" to "pa"
     )
 
     /** Display names in the respective language itself, so everyone recognizes their language immediately. */
@@ -95,7 +110,8 @@ object LangTagLogic {
         "yu" to "Ex-YU / Balkan", "el" to "Ελληνικά", "ro" to "Română", "hu" to "Magyar", "cs" to "Čeština",
         "sv" to "Svenska", "da" to "Dansk", "nb" to "Norsk", "fi" to "Suomi", "fa" to "فارسی", "ku" to "Kurdî",
         "he" to "עברית", "uk" to "Українська", "bg" to "Български", "ur" to "اردو", "vi" to "Tiếng Việt",
-        "th" to "ไทย", "tl" to "Filipino", ADULT to "18+"
+        "th" to "ไทย", "tl" to "Filipino",
+        "ta" to "தமிழ்", "te" to "తెలుగు", "kn" to "ಕನ್ನಡ", "gu" to "ગુજરાતી", "mr" to "मराठी", "pa" to "ਪੰਜਾਬੀ", ADULT to "18+"
     )
 
     fun name(code: String): String = NAMES[code] ?: code.uppercase()
@@ -123,6 +139,16 @@ object LangTagLogic {
 
     /** Removes a language tag with a dash at the start ("EN - Title" → "Title") so title and TMDB search are clean. */
     fun stripDashTag(name: String): String {
+        if (name.indexOf('-') < 0 && name.indexOf('–') < 0) return name   // T-068: no dash, no regular expression
+        // T-309: plain ASCII is matched without the regular expression (same groups, ParseFastLogicTest)
+        val o = IntArray(3)
+        when (ParseFastLogic.dashTag(name, o)) {
+            ParseFastLogic.NO -> return name
+            ParseFastLogic.YES -> {
+                val code = name.substring(o[0], o[1]).uppercase()
+                return if (code in CODES && code !in WORDLIKE) name.substring(o[2]) else name
+            }
+        }
         val m = DASH_TAG.find(name) ?: return name
         val code = m.groupValues[1].uppercase()
         return if (code in CODES && code !in WORDLIKE) name.substring(m.range.last + 1) else name
@@ -130,22 +156,75 @@ object LangTagLogic {
 
     /** Language from an explicit tag in the (uncleaned) movie or series title, otherwise null. */
     fun detectTagged(name: String): String? {
-        TAG_START.find(name)?.let { m ->
-            val code = m.groupValues[1].uppercase()
-            val dash = m.groupValues[2].trim().let { it == "-" || it == "–" }
-            if (!(dash && code in WORDLIKE)) CODES[code]?.let { return it }
+        // T-135: plain ASCII is matched without the regular expressions (same groups, ParseFastLogicTest); this runs for
+        // every movie and episode line whose category names no language
+        val o = IntArray(4)
+        when (ParseFastLogic.tagStart(name, o)) {
+            ParseFastLogic.YES -> {
+                val code = name.substring(o[0], o[1]).uppercase()
+                val dash = name.substring(o[2], o[3]).trim().let { it == "-" || it == "–" }
+                if (!(dash && code in WORDLIKE)) CODES[code]?.let { return it }
+            }
+            ParseFastLogic.NO -> {}
+            else -> TAG_START.find(name)?.let { m ->
+                val code = m.groupValues[1].uppercase()
+                val dash = m.groupValues[2].trim().let { it == "-" || it == "–" }
+                if (!(dash && code in WORDLIKE)) CODES[code]?.let { return it }
+            }
         }
-        TAG_END.find(name)?.let { m -> CODES[m.groupValues[1].uppercase()]?.let { return it } }
+        when (ParseFastLogic.tagEnd(name, o)) {
+            ParseFastLogic.YES -> CODES[name.substring(o[0], o[1]).uppercase()]?.let { return it }
+            ParseFastLogic.NO -> {}
+            else -> TAG_END.find(name)?.let { m -> CODES[m.groupValues[1].uppercase()]?.let { return it } }
+        }
         return null
+    }
+
+    /** Unicode script to language for [detectScript] (T-109a). Latin, digits and symbols are not listed: they say nothing. */
+    private val SCRIPT_LANG = mapOf(
+        Character.UnicodeScript.ARABIC to "ar", Character.UnicodeScript.CYRILLIC to "ru",
+        Character.UnicodeScript.GREEK to "el", Character.UnicodeScript.HEBREW to "he",
+        Character.UnicodeScript.DEVANAGARI to "hi", Character.UnicodeScript.THAI to "th",
+        Character.UnicodeScript.HAN to "zh", Character.UnicodeScript.HANGUL to "ko",
+        Character.UnicodeScript.HIRAGANA to "ja", Character.UnicodeScript.KATAKANA to "ja",
+        Character.UnicodeScript.TAMIL to "ta", Character.UnicodeScript.TELUGU to "te", Character.UnicodeScript.KANNADA to "kn",
+        Character.UnicodeScript.GUJARATI to "gu", Character.UnicodeScript.GURMUKHI to "pa"
+    )
+
+    /**
+     * Language from the script of the letters (T-109a): a name written in Arabic, Cyrillic, Greek … letters. Used only
+     * when no code or word was found. A script needs more than half of all letters in the name; otherwise null.
+     */
+    fun detectScript(text: String): String? {
+        val counts = HashMap<Character.UnicodeScript, Int>()
+        var letters = 0
+        var i = 0
+        while (i < text.length) {
+            val cp = text.codePointAt(i)
+            i += Character.charCount(cp)
+            if (!Character.isLetter(cp)) continue
+            letters++
+            val sc = Character.UnicodeScript.of(cp)
+            if (sc in SCRIPT_LANG) counts[sc] = (counts[sc] ?: 0) + 1
+        }
+        if (letters == 0) return null
+        val (best, n) = counts.maxByOrNull { it.value } ?: return null
+        return if (n * 2 > letters) SCRIPT_LANG[best] else null
     }
 
     /**
      * Language of an entry: first from the category (reliable), for live channels otherwise from the channel name,
      * for movies and series only from an explicit tag in the playlist's original name ("DE | …", "… [GER]").
+     * T-109a: a category without any code or word is read by its script ([detectScript]) before it counts as unknown.
      */
     fun of(group: String, title: String, live: Boolean): String =
-        if (ParentalLogic.isAdult(group, "")) ADULT
-        else detect(group) ?: (if (live) detect(title) else detectTagged(title)) ?: UNKNOWN
+        // T-135: an empty category is never adult (both patterns need a word), so the parser's per-entry call with an empty
+        // category skips the two regular expressions
+        if (group.isNotEmpty() && ParentalLogic.isAdult(group, "")) ADULT
+        else detect(group) ?: (if (live) detect(title) else detectTagged(title)) ?: detectScript(group) ?: UNKNOWN
+
+    /** Languages that a category can get from its script ([detectScript]); see the one-time migration in [LangFilter.init]. */
+    fun scriptLanguages(): Set<String> = SCRIPT_LANG.values.toSet()
 
     /** Store hidden languages as text and read them again. */
     fun encode(hidden: Set<String>): String = hidden.sorted().joinToString(",")

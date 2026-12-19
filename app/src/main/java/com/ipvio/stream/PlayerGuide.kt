@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -35,6 +36,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
@@ -131,20 +134,34 @@ fun Guide(
     val maxSpan = 2880L * 60
     var viewMin by remember { mutableIntStateOf(150) }
     var winStart by remember { mutableLongStateOf(base) }
+    val touch = isTouch()
     var infoE by remember { mutableStateOf<EpgEntry?>(null) }
-    var infoItem by remember { mutableStateOf<Item?>(null) }
+    // T-168 (#221): channel shown in the preview window (setting "Vorschau im TV-Guide"; never on a weak device)
+    LiveSettings.init(ctx)
+    // T-224m (V11): no preview on touch (the header has no picture there, see headerH below)
+    val previewOn = !touch && LiveSettings.guidePreview && !DevicePerf.reduceVisuals
+    var previewItem by remember { mutableStateOf<Item?>(null) }
+    // Starts on the playing channel, so the panel shows it at once instead of the help text
+    var infoItem by remember { mutableStateOf(list.firstOrNull { it.id == curId }) }
     var inBlock by remember { mutableStateOf(false) }
     var inCats by remember { mutableStateOf(false) }
     var rowReq by remember { mutableStateOf<FocusRequester?>(null) }
     var showSettings by remember { mutableStateOf(false) }
     var showSearch by remember { mutableStateOf(false) }
     // Categories on the left (as in the design): current list, all channels, favorites, own lists, provider groups
-    val cats = remember(list, all, Library.favs.size, ChannelLists.lists.size) { guideCategories(list, all) }
+    // #216 / T-165: provider groups in the category order of Live TV (CatOrder.version: recompute after a change there)
+    val cats = remember(list, all, Library.favs.size, ChannelLists.lists.size, CatOrder.version) {
+        guideCategories(list, all) { CatOrder.sorted(CatOrder.LIVE, it) }
+    }
     var catIdx by remember { mutableIntStateOf(0) }
     val shown = cats.getOrNull(catIdx)?.items ?: list
     val catReq = remember { FocusRequester() }
     val idx = shown.indexOfFirst { it.id == curId }.coerceAtLeast(0)
     val ls = key(catIdx) { rememberLazyListState(maxOf(idx - 1, 0)) }
+    // Row with the focus (-1 = none yet) and the first/last row requesters for the Up/Down wrap-around (#107)
+    var focusedIdx by remember { mutableIntStateOf(-1) }
+    val wrapStartReq = remember { FocusRequester() }
+    val wrapEndReq = remember { FocusRequester() }
 
     // Preload program data: first the channels around the current one, 8 at a time
     LaunchedEffect(shown) {
@@ -157,8 +174,7 @@ fun Guide(
     }
 
     fun shiftFor(e: EpgEntry) {
-        val center = e.start + minOf(e.end - e.start, viewMin * 60L) / 2
-        winStart = (center - viewMin * 30L).coerceIn(minStart, base + maxSpan - viewMin * 60L)
+        winStart = GuideWindowLogic.startForShow(e.start, e.end, nowSec, viewMin, minStart, base + maxSpan - viewMin * 60L)
     }
 
     fun jumpNow() {
@@ -170,14 +186,31 @@ fun Guide(
     // recomposes every visible row; while Down is held this happened on every step. Written only, read in the flow below.
     val rowFocus = remember { mutableStateOf<Pair<EpgEntry?, Item>?>(null) }
     val jumpScope = rememberCoroutineScope()
-    val shiftLatest by androidx.compose.runtime.rememberUpdatedState<(EpgEntry) -> Unit> { e -> shiftFor(e) }
+    // T-168 (#221): "Jetzt" = now in the time, and back to the channel that plays: closes a preview, shows the category with
+    // that channel, scrolls to it and puts the focus on its row (the row is composed only after the scroll, so retry briefly)
+    fun backToNow() {
+        jumpNow()
+        if (previewItem != null) { LivePreviewHub.stopNow(); previewItem = null }
+        val target = GuideNowLogic.categoryFor(cats.map { c -> c.items.map { it.id } }, catIdx, curId)
+        jumpScope.launch {
+            if (target != catIdx) { catIdx = target; delay(60) }
+            val row = (cats.getOrNull(target)?.items ?: list).indexOfFirst { it.id == curId }.coerceAtLeast(0)
+            runCatching { ls.scrollToItem(maxOf(row - 1, 0)) }
+            repeat(20) {
+                if (runCatching { focus.requestFocus() }.isSuccess) return@launch
+                delay(30)
+            }
+        }
+    }
     LaunchedEffect(Unit) {
         androidx.compose.runtime.snapshotFlow { rowFocus.value }.collectLatest { p ->
             if (p == null) return@collectLatest
             delay(120)
             while (LiveHold.active()) delay(80)
             infoE = p.first; infoItem = p.second
-            p.first?.let { shiftLatest(it) }
+            // Up/Down through the channels: keep the window at "now" instead of centring each channel's show
+            // (different show times made the grid and the now line jump with every step)
+            winStart = GuideWindowLogic.nowAnchor(nowSec, minStart, base + maxSpan - viewMin * 60L)
         }
     }
 
@@ -205,11 +238,28 @@ fun Guide(
         onPick = { ch -> showSearch = false; val p = onPickIn; if (p != null) p(ch, all) else onPick(ch) },
         onClose = { showSearch = false; GuideBack.mutedUntil = System.currentTimeMillis() + 400 }
     )
+    // T-168 (#221): the preview sits behind the dark layer below, in its hole (where the running picture is), muted, no sound track
+    previewItem?.takeIf { previewOn }?.let { pv ->
+        Box(Modifier.fillMaxSize()) {
+            Box(Modifier.align(Alignment.TopEnd).padding(top = 20.dp, end = 24.dp).size(width = 400.dp, height = 225.dp).clip(RoundedCornerShape(DS.RadiusM)).background(Color.Black)) {
+                LivePreview(pv, active = true, modifier = Modifier.fillMaxSize(), startDelayMs = 0L)
+            }
+        }
+    }
+    // T-224m (V11): on touch the header has no picture and is lower, so at least five channel rows fit below it (TV: 238 dp as before).
+    // 110 dp = paddings, time row and key hints of the grid part below.
+    val titleH = if (touch) maxOf(58, touchMin().value.toInt()) else 58
+    val headerH = PlayerTouchLogic.guideHeaderDp(
+        touch, androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp, LocalUiFactor.current, rowH, titleH, 110
+    )
+    val showDetail = PlayerTouchLogic.guideShowsDetail(touch, headerH, titleH)
+    val shade = Color(0xF7090B12)
     // Top: header + selected show on the left, the running picture on the right (PlayerScreen shrinks it to 400 × 225 dp, top right).
     // Below: categories and program grid across the full width – so several hours are visible at once.
     Column(
         Modifier.fillMaxSize()
             .drawBehind {
+                if (touch) { drawRect(shade); return@drawBehind }   // T-224m (V11): no picture hole on touch
                 val l = size.width - 424.dp.toPx(); val t = 20.dp.toPx()
                 val hole = androidx.compose.ui.geometry.RoundRect(l, t, l + 400.dp.toPx(), t + 225.dp.toPx(), androidx.compose.ui.geometry.CornerRadius(DS.RadiusM.toPx()))
                 val path = androidx.compose.ui.graphics.Path().apply {
@@ -217,21 +267,21 @@ fun Guide(
                     addRect(androidx.compose.ui.geometry.Rect(0f, 0f, size.width, size.height))
                     addRoundRect(hole)
                 }
-                drawPath(path, Color(0xF7090B12))
+                drawPath(path, shade)
             }
             .padding(start = 24.dp, top = 14.dp, bottom = 10.dp, end = 24.dp)
     ) {
-        Row(Modifier.fillMaxWidth().height(238.dp)) {
+        Row(Modifier.fillMaxWidth().height(headerH.dp)) {
             Column(Modifier.weight(1f).fillMaxHeight().padding(end = 20.dp)) {
                 // Header: title, date and time, Now and View
-                Row(Modifier.fillMaxWidth().height(58.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(Modifier.fillMaxWidth().height(titleH.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     MenuIcon(3, Accent1, Modifier.size(30.dp))
                     Column(Modifier.weight(1f)) {
                         Text("TV-Guide", color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.ExtraBold)
                         Text("Live TV · Jetzt und in den nächsten Stunden", color = Muted, fontSize = 13.sp, maxLines = 1)
                     }
                     Row(
-                        Modifier.clip(RoundedCornerShape(50)).background(Color(0x1FFFFFFF)).border(1.dp, Color(0x1FFFFFFF), RoundedCornerShape(50))
+                        Modifier.clip(RoundedCornerShape(DS.RadiusPillPercent)).background(Color(0x1FFFFFFF)).border(1.dp, Color(0x1FFFFFFF), RoundedCornerShape(DS.RadiusPillPercent))
                             .padding(horizontal = 14.dp, vertical = 7.dp),
                         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
@@ -239,10 +289,12 @@ fun Guide(
                         Box(Modifier.width(1.dp).height(14.dp).background(Color(0x44FFFFFF)))
                         Text(raw = true, text = hhmm(nowSec), color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold, style = TNUM)
                     }
-                    SmallPill("Suche", icon = AIcon.Edit) { showSearch = true }
-                    SmallPill("Jetzt", icon = AIcon.Dot) { jumpNow() }
+                    SmallPill("Suche", icon = AIcon.Edit, compact = true) { showSearch = true }
+                    SmallPill("Jetzt", icon = AIcon.Dot, compact = true) { backToNow() }
+                    // T-224h (V5): the guide has no empty area to tap, so touch gets a close button
+                    if (touch) SmallPill("", icon = AIcon.Close, compact = true) { onClose() }
                     Box {
-                        SmallPill("", icon = AIcon.Gear) { showSettings = true }
+                        SmallPill("", icon = AIcon.Gear, compact = true) { showSettings = true }
                         if (showSettings) {
                             val first = remember { FocusRequester() }
                             LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
@@ -257,16 +309,26 @@ fun Guide(
                                     Text("TV-Guide – Ansicht", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
                                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
                                         Text("Zoom", color = Color.White, fontSize = 15.sp)
-                                        SmallPill(zoomNames[GuidePrefs.zoom], Modifier.focusRequester(first)) { GuidePrefs.zoom = (GuidePrefs.zoom + 1) % 3; GuidePrefs.save(ctx) }
+                                        SmallPill(zoomNames[GuidePrefs.zoom], Modifier.focusRequester(first), compact = true) { GuidePrefs.zoom = (GuidePrefs.zoom + 1) % 3; GuidePrefs.save(ctx) }
                                     }
                                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
                                         Text("Zeilenhöhe", color = Color.White, fontSize = 15.sp)
-                                        SmallPill(rowNames[GuidePrefs.rowSize]) { GuidePrefs.rowSize = (GuidePrefs.rowSize + 1) % 3; GuidePrefs.save(ctx) }
+                                        SmallPill(rowNames[GuidePrefs.rowSize], compact = true) { GuidePrefs.rowSize = (GuidePrefs.rowSize + 1) % 3; GuidePrefs.save(ctx) }
                                     }
                                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
                                         Text("Vergangene Sendungen", color = Color.White, fontSize = 15.sp)
-                                        SmallPill(if (GuidePrefs.hidePast) "Ausblenden" else "Abdunkeln") { GuidePrefs.hidePast = !GuidePrefs.hidePast; GuidePrefs.save(ctx) }
+                                        SmallPill(if (GuidePrefs.hidePast) "Ausblenden" else "Abdunkeln", compact = true) { GuidePrefs.hidePast = !GuidePrefs.hidePast; GuidePrefs.save(ctx) }
                                     }
+                                    // T-168 (#221): the same switch as Settings > Live TV; turning it off closes a running preview
+                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
+                                        Text("Vorschau im TV-Guide", color = Color.White, fontSize = 15.sp, modifier = Modifier.weight(1f).padding(end = 8.dp))
+                                        SmallPill(if (LiveSettings.guidePreview) "An" else "Aus", compact = true) {
+                                            val on = !LiveSettings.guidePreview
+                                            LiveSettings.setGuidePreview(ctx, on)
+                                            if (!on) { LivePreviewHub.stopNow(); previewItem = null }
+                                        }
+                                    }
+                                    if (DevicePerf.reduceVisuals) Text("Aus, solange bei „Geräteleistung“ „Schwaches Gerät“ gewählt ist (Einstellungen > Allgemein).", color = Muted, fontSize = 13.sp)
                                     Text("Zurück: Sendung, Sender, Kategorie, dann schließen", color = Muted, fontSize = 13.sp)
                                     Text("Jetzt ${hhmm(nowSec)} · Zeitzone ${epgZone().id} (änderbar unter Einstellungen > Sprache & Region)", color = Muted, fontSize = 13.sp)
                                 }
@@ -274,9 +336,9 @@ fun Guide(
                         }
                     }
                 }
-                GuideDetailPanel(infoE, infoItem, nowSec, Modifier.weight(1f).fillMaxWidth().padding(top = 4.dp))
+                if (showDetail) GuideDetailPanel(infoE, infoItem, nowSec, Modifier.weight(1f).fillMaxWidth().padding(top = 4.dp))
             }
-            Spacer(Modifier.width(400.dp))
+            if (!touch) Spacer(Modifier.width(400.dp))
         }
         Row(Modifier.weight(1f).fillMaxWidth().padding(top = 8.dp)) {
             // Categories
@@ -287,14 +349,25 @@ fun Guide(
             ) {
                 itemsIndexed(cats) { ci, c ->
                     GuideCatRow(c, ci == catIdx, if (ci == catIdx) Modifier.focusRequester(catReq) else Modifier,
-                        onFocus = { inCats = true; inBlock = false; if (catIdx != ci) catIdx = ci }, onLeft = onClose) { runCatching { focus.requestFocus() } }
+                        onFocus = { inCats = true; inBlock = false; if (catIdx != ci) catIdx = ci }, onLeft = onClose) {
+                        // T-224h (V9): on touch a tap picks the category (the category follows the focus on TV; touch has no focus)
+                        if (touch) { inCats = true; catIdx = ci } else runCatching { focus.requestFocus() }
+                    }
                 }
             }
             Spacer(Modifier.width(12.dp))
             BoxWithConstraints(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(DS.RadiusL)).background(Color(0x0AFFFFFF)).padding(horizontal = 8.dp, vertical = 6.dp)) {
                 val vm = ((maxWidth - 208.dp).value / dpm).toInt().coerceAtLeast(40)
                 SideEffect { if (viewMin != vm) viewMin = vm }
-                Column(Modifier.fillMaxSize()) {
+                // T-224h (V10): on touch a horizontal drag moves the time window (to the right = earlier)
+                val dragMod = if (!touch) Modifier else Modifier.pointerInput(dpm, minStart) {
+                    val pxPerMin = dpm * density
+                    detectHorizontalDragGestures { change, dx ->
+                        change.consume()
+                        winStart = PlayerTouchLogic.dragWindow(winStart, dx, pxPerMin, minStart, base + maxSpan - viewMin * 60L)
+                    }
+                }
+                Column(Modifier.fillMaxSize().then(dragMod)) {
                     Row(Modifier.height(34.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text(raw = true, text = cats.getOrNull(catIdx)?.name?.let { Lang.tr(it) } ?: "", color = Muted, fontSize = 13.sp,
                             fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.width(208.dp).padding(start = 6.dp))
@@ -316,14 +389,31 @@ fun Guide(
                                 t += 1800
                             }
                             val nx = (nowSec - winStart) / 60f * dpm
-                            if (nx > 0f && nx < viewMin * dpm) Box(Modifier.offset(x = (nx - 3f).dp).size(6.dp).clip(RoundedCornerShape(50)).background(Accent2).align(Alignment.BottomStart))
+                            if (nx > 0f && nx < viewMin * dpm) Box(Modifier.offset(x = (nx - 3f).dp).size(6.dp).clip(RoundedCornerShape(DS.RadiusPillPercent)).background(Accent2).align(Alignment.BottomStart))
                         }
                     }
                     if (shown.isEmpty()) Text("Keine Sender", color = Muted, fontSize = 15.sp, modifier = Modifier.padding(16.dp))
+                    // Up on the first channel jumps to the last one, Down on the last to the first (#107). Only on a
+                    // fresh key press: a held key keeps scrolling normally and does not spin around the list.
+                    fun wrapTo(target: Int) {
+                        jumpScope.launch {
+                            ls.scrollToItem(target)
+                            val req = if (target == idx) focus else if (target == shown.lastIndex) wrapEndReq else wrapStartReq
+                            // The target row is composed after the scroll; retry briefly until its focus requester is attached
+                            repeat(20) {
+                                if (runCatching { req.requestFocus() }.isSuccess) return@launch
+                                delay(30)
+                            }
+                        }
+                    }
                     LazyColumn(
                         state = ls,
                         // Held Up/Down: at most ~9 steps per second (as in the Live TV list), and rows wait with loading
                         modifier = Modifier.weight(1f).onPreviewKeyEvent { e ->
+                            if (e.type == KeyEventType.KeyDown && (e.key == Key.DirectionDown || e.key == Key.DirectionUp) && e.nativeKeyEvent.repeatCount == 0) {
+                                val target = GuideWrapLogic.wrapTarget(focusedIdx, shown.size, e.key == Key.DirectionDown)
+                                if (target != null) { wrapTo(target); return@onPreviewKeyEvent true }
+                            }
                             if (e.type == KeyEventType.KeyDown && (e.key == Key.DirectionDown || e.key == Key.DirectionUp) && e.nativeKeyEvent.repeatCount > 0) {
                                 val now = android.os.SystemClock.uptimeMillis()
                                 LiveHold.lastRepeat = now
@@ -332,17 +422,31 @@ fun Guide(
                         }
                     ) {
                         itemsIndexed(shown) { i, ch ->
-                            val cellReq = if (i == idx) focus else remember { FocusRequester() }
+                            // Focus target of the current channel; the first and last row get their own requesters for the wrap
+                            val ownReq = remember { FocusRequester() }
+                            val cellReq = when {
+                                i == idx -> focus
+                                i == shown.lastIndex -> wrapEndReq
+                                i == 0 -> wrapStartReq
+                                else -> ownReq
+                            }
                             GuideRow(
                                 ch, ch.id == curId, { winStart }, viewMin, dpm, nowSec, rowH.dp, GuidePrefs.hidePast, cellReq,
                                 onInfo = { e -> infoE = e; infoItem = ch },
                                 onShift = { e -> shiftFor(e) },
                                 onRowFocus = { e -> rowFocus.value = e to ch; jumpScope.launch { holdJump(ls, i) } },
+                                onRowHasFocus = { focusedIdx = i },
                                 onBlock = { inB, r -> inBlock = inB; inCats = false; rowReq = r; if (inB) rowFocus.value = null },
                                 // Left from the channel column: to the categories (before: close)
                                 onClose = { if (!runCatching { catReq.requestFocus() }.isSuccess) onClose() },
                                 onArchive = { e -> onArchive(ch, e) },
-                                onPick = { val p = onPickIn; if (p != null) p(ch, shown) else onPick(ch) }
+                                onPick = {
+                                    if (GuidePreviewLogic.onOk(previewOn, previewItem?.id, ch.id, curId) == GuidePreviewLogic.Action.PREVIEW) previewItem = ch
+                                    else {
+                                        LivePreviewHub.stopNow(); previewItem = null   // one connection at a time before the full player opens its own
+                                        val p = onPickIn; if (p != null) p(ch, shown) else onPick(ch)
+                                    }
+                                }
                             )
                         }
                     }
@@ -371,7 +475,7 @@ private val BlockLine = Color(0xFF2A2F3B)
 class GuideCat(val name: String, val items: List<Item>, val icon: AIcon?)
 
 /** Categories for the TV guide: current list (if different from all), all channels, favorites, own lists, groups. */
-fun guideCategories(list: List<Item>, all: List<Item>): List<GuideCat> {
+fun guideCategories(list: List<Item>, all: List<Item>, order: (List<String>) -> List<String> = { it }): List<GuideCat> {
     val out = ArrayList<GuideCat>()
     val allIds = all.size
     if (list.size != allIds && list.isNotEmpty()) out.add(GuideCat("Aktuelle Liste", list, AIcon.Play))
@@ -383,9 +487,7 @@ fun guideCategories(list: List<Item>, all: List<Item>): List<GuideCat> {
         val items = l.ids.mapNotNull { byId[it] }
         if (items.isNotEmpty()) out.add(GuideCat(l.name, items, AIcon.Lists))
     }
-    val groups = LinkedHashMap<String, ArrayList<Item>>()
-    for (it in all) groups.getOrPut(it.group) { ArrayList() }.add(it)
-    if (groups.size > 1) for ((g, l) in groups) out.add(GuideCat(g, l, null))
+    for ((g, l) in GuideGroupLogic.groups(all, order)) out.add(GuideCat(g, l, null))
     return out
 }
 
@@ -396,7 +498,7 @@ private fun GuideCatRow(c: GuideCat, selected: Boolean, modifier: Modifier, onFo
     Row(
         modifier.fillMaxWidth().clip(shape)
             .background(if (f) RowFocus else if (selected) Accent1.copy(alpha = .18f) else Color.Transparent)
-            .border(if (f) DS.Border else 1.dp, if (f) Accent2 else if (selected) Accent1.copy(alpha = .55f) else Color.Transparent, shape)
+            .border(if (f) DS.Border else 1.dp, if (f) DS.FocusFill else if (selected) Accent1.copy(alpha = .55f) else Color.Transparent, shape)
             .onFocusChanged { f = it.isFocused; if (it.isFocused) onFocus() }
             // Left in the categories: close the guide (like Back)
             .onPreviewKeyEvent { ev -> if (ev.type == KeyEventType.KeyDown && ev.key == Key.DirectionLeft) { onLeft(); true } else false }
@@ -431,13 +533,27 @@ private fun GuideHint(key: String?, text: String, vararg keys: AIcon) {
  * what OK does (watch / from the archive / remind) and the next shows of the channel.
  */
 @Composable
-private fun GuideDetailPanel(e: EpgEntry?, ch: Item?, nowSec: Long, modifier: Modifier) {
+private fun GuideDetailPanel(sel: EpgEntry?, ch: Item?, nowSec: Long, modifier: Modifier) {
     val shape = RoundedCornerShape(DS.RadiusL)
+    // Channel focused but no show picked (its program was not loaded yet at focus time): show what runs now,
+    // or the channel name with "no guide data" instead of the general help text
+    val loaded by produceState(if (sel == null && ch != null) EpgFull.peek(ch) else null, ch, sel == null) {
+        // Reset for the new channel first: the state keeps the previous channel's list when the keys change
+        value = if (sel == null && ch != null) EpgFull.peek(ch) else null
+        if (sel == null && ch != null && value == null) value = EpgFull.get(ch)
+    }
+    val e: EpgEntry? = sel ?: loaded?.let { Epg.current(it) }
     Row(
-        modifier.clip(shape).background(Color(0x0FFFFFFF)).border(1.dp, Color(0x14FFFFFF), shape).padding(horizontal = 18.dp, vertical = 12.dp),
+        modifier.clip(shape).background(Color(0x0FFFFFFF)).border(1.dp, DS.Overlay1, shape).padding(horizontal = 18.dp, vertical = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(20.dp)
     ) {
         Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            if (ch != null && e == null) {
+                Text(raw = true, text = ch.title, color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(if (loaded == null) "lädt …" else "Kein Programm verfügbar", color = PT.T2, fontSize = 14.sp)
+                Text("Zurück: zum Sender, dann zur Kategorie, dann schließen.", color = Muted, fontSize = 13.sp)
+                return@Column
+            }
             if (e == null || ch == null) {
                 Text("TV-Guide", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
                 Text("Wähle eine Sendung mit den Pfeiltasten, OK schaltet auf den Sender.", color = PT.T2, fontSize = 14.sp)
@@ -458,7 +574,11 @@ private fun GuideDetailPanel(e: EpgEntry?, ch: Item?, nowSec: Long, modifier: Mo
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
                     status, color = if (isNow) OnAccent else Tok.TextMid, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold,
-                    modifier = Modifier.clip(RoundedCornerShape(DS.RadiusXs)).background(if (isNow) Accent1 else Color(0x2EFFFFFF)).padding(horizontal = 8.dp, vertical = 3.dp)
+                    // C2: "IM ARCHIV" is an outline badge (no fill); JETZT keeps the accent fill, other statuses keep the translucent fill
+                    modifier = Modifier.clip(RoundedCornerShape(DS.RadiusXs))
+                        .background(if (isNow) Accent1 else if (archived) Color.Transparent else Color(0x2EFFFFFF))
+                        .then(if (archived) Modifier.border(DS.Line, Tok.TextMid, RoundedCornerShape(DS.RadiusXs)) else Modifier)
+                        .padding(horizontal = 8.dp, vertical = 3.dp)
                 )
                 Text(raw = true, text = ch.title, color = PT.T2, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                 Text(raw = true, text = "·  ${hhmm(e.start)} – ${hhmm(e.end)}", color = PT.T2, fontSize = 13.sp, style = TNUM, maxLines = 1)
@@ -469,7 +589,7 @@ private fun GuideDetailPanel(e: EpgEntry?, ch: Item?, nowSec: Long, modifier: Mo
             if (isNow) {
                 val frac = ((nowSec - e.start).toFloat() / (e.end - e.start).coerceAtLeast(1)).coerceIn(0f, 1f)
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Box(Modifier.weight(1f).height(4.dp).clip(RoundedCornerShape(50)).background(DS.Overlay3)) {
+                    Box(Modifier.weight(1f).height(4.dp).clip(RoundedCornerShape(DS.RadiusPillPercent)).background(DS.Overlay3)) {
                         Box(Modifier.fillMaxWidth(frac).fillMaxHeight().background(Accent1))
                     }
                     Text("noch ${((e.end - nowSec) / 60).coerceAtLeast(0)} Min", color = Accent2, fontSize = 13.sp, fontWeight = FontWeight.Bold, style = TNUM)
@@ -496,7 +616,9 @@ private fun guideOkAction(e: EpgEntry?, ch: Item?, nowSec: Long): String {
 private fun GuideRow(
     ch: Item, current: Boolean, winStart: () -> Long, viewMin: Int, dpm: Float, nowSec: Long, rowH: Dp, hidePast: Boolean,
     cellReq: FocusRequester, onInfo: (EpgEntry?) -> Unit, onShift: (EpgEntry) -> Unit, onRowFocus: (EpgEntry?) -> Unit,
-    onBlock: (Boolean, FocusRequester) -> Unit, onClose: () -> Unit, onArchive: (EpgEntry) -> Unit, onPick: () -> Unit
+    onBlock: (Boolean, FocusRequester) -> Unit, onClose: () -> Unit, onArchive: (EpgEntry) -> Unit, onPick: () -> Unit,
+    /** Focus is on this row (channel cell or one of its shows); used for the Up/Down wrap-around (#107) */
+    onRowHasFocus: () -> Unit
 ) {
     val scope = rememberCoroutineScope()
     val ctx = LocalContext.current
@@ -522,13 +644,14 @@ private fun GuideRow(
     val hour by remember { androidx.compose.runtime.derivedStateOf { Math.floorDiv(winStart(), 3600L) } }
     val from = hour * 3600L - 120 * 60L
     val to = hour * 3600L + 3600L + (viewMin + 120) * 60L
-    Row(Modifier.height(rowH).padding(vertical = 3.dp)) {
+    // hasFocus is true for the row's channel cell and for every show block in it
+    Row(Modifier.height(rowH).padding(vertical = 3.dp).onFocusChanged { if (it.hasFocus) onRowHasFocus() }) {
         var f by remember { mutableStateOf(false) }
         val shape = RoundedCornerShape(DS.RadiusS)
         Row(
             Modifier.focusRequester(cellReq).width(208.dp).fillMaxHeight().padding(end = 8.dp).clip(shape)
-                .background(if (f) Accent1.copy(alpha = .30f) else if (current) DS.Overlay2 else Color(0x12FFFFFF))
-                .border(if (f) DS.Border else 1.dp, if (f) Accent1 else Color(0x0FFFFFFF), shape)
+                .background(if (f) DS.Overlay3 else if (current) DS.Overlay2 else Color(0x12FFFFFF))
+                .border(if (f) DS.Border else 1.dp, if (f) DS.FocusFill else Color(0x0FFFFFFF), shape)
                 .onFocusChanged {
                     f = it.isFocused
                     if (it.isFocused) {
@@ -537,14 +660,22 @@ private fun GuideRow(
                     }
                 }
                 .onPreviewKeyEvent { ev ->
-                    if (ev.type == KeyEventType.KeyDown && ev.key == Key.DirectionLeft) { onClose(); true } else false
+                    if (ev.type == KeyEventType.KeyDown && ev.key == Key.DirectionLeft) { onClose(); true }
+                    // Right: to the running show (or the next one). The search by position skipped a show that began
+                    // before the window, because its block starts under the channel column.
+                    else if (ev.type == KeyEventType.KeyDown && ev.key == Key.DirectionRight) {
+                        val target = Epg.current(entries) ?: entries.firstOrNull { it.end > nowSec }
+                        val r = target?.let { blockReqs[it.start] }
+                        r != null && runCatching { r.requestFocus() }.isSuccess
+                    } else false
                 }
                 .clickable(onClick = onPick)
                 .padding(horizontal = 10.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Box(Modifier.size(38.dp).clip(RoundedCornerShape(DS.RadiusXs)).background(DS.Overlay2), contentAlignment = Alignment.Center) {
-                if (ch.logo != null) AsyncImage(ch.logo, null, Modifier.fillMaxSize().padding(3.dp), contentScale = ContentScale.Fit)
+                val glogo = Xmltv.logoFor(ch)   // T-153: guide logo as fallback
+                if (glogo != null) AsyncImage(glogo, null, Modifier.fillMaxSize().padding(3.dp), contentScale = ContentScale.Fit)
             }
             Text(
                 ch.title, color = Color.White, fontSize = 14.sp,
@@ -572,7 +703,8 @@ private fun GuideRow(
                     val req = blockReqs.getOrPut(e.start) { FocusRequester() }
                     val blockShape = RoundedCornerShape(DS.RadiusS)
                     Box(
-                        Modifier.offset(x = x.dp).zIndex(if (bf) 2f else 0f).width(dw.dp).fillMaxHeight().clip(blockShape)
+                        // Unbounded: a long show keeps its real width (before, it was cut to the width of the grid area)
+                        Modifier.wrapContentWidth(Alignment.Start, unbounded = true).offset(x = x.dp).zIndex(if (bf) 2f else 0f).width(dw.dp).fillMaxHeight().clip(blockShape)
                             .then(
                                 // All fields opaque (round 14): the selected show becomes wider and lies over its neighbors –
                                 // semi-transparent, the texts of short shows would overlap
@@ -580,7 +712,7 @@ private fun GuideRow(
                                 else if (isNow) Modifier.background(lerp(BlockBase, Accent1, .16f))
                                 else Modifier.background(if (past && !inArchive) BlockPast else BlockBase)
                             )
-                            .border(if (bf) 2.dp else 1.dp, if (bf) Accent1 else if (isNow) lerp(BlockBase, Accent1, .40f) else BlockLine, blockShape)
+                            .border(if (bf) 2.dp else 1.dp, if (bf) DS.FocusFill else if (isNow) lerp(BlockBase, Accent1, .40f) else BlockLine, blockShape)
                             .focusRequester(req)
                             .onPreviewKeyEvent { ev ->
                                 // Seek keys: one day back/forward (quickly to older shows in the archive)
@@ -600,7 +732,9 @@ private fun GuideRow(
                                 if (ev.type == KeyEventType.KeyDown && (ev.key == Key.DirectionRight || ev.key == Key.DirectionLeft)) {
                                     val i = entries.indexOfFirst { it.start == e.start }
                                     val ni = i + (if (ev.key == Key.DirectionRight) 1 else -1)
-                                    if (ni < 0) { runCatching { cellReq.requestFocus() } }
+                                    if (ni < 0 || (ev.key == Key.DirectionLeft && GuideWindowLogic.leftGoesToChannel(e.start, winStart()))) {
+                                        runCatching { cellReq.requestFocus() }
+                                    }
                                     else if (ni <= entries.lastIndex) {
                                         val target = entries[ni]
                                         onShift(target)
@@ -636,7 +770,8 @@ private fun GuideRow(
                         if (reminded) AppIcon(AIcon.Bell, if (bf) Color.White else Accent2, Modifier.align(Alignment.TopEnd), 13.dp)
                         if (inArchive && dw >= 30f) AppIcon(AIcon.Catchup, if (bf) Color.White else Accent2, Modifier.align(Alignment.TopEnd), 13.dp)
                         // Design: title on top, time below
-                        if (dw >= 44f) Column {
+                        // Show that started before the window: title and time move along to the visible start (placement only)
+                        if (dw >= 44f) Column(Modifier.offset { IntOffset((GuideWindowLogic.labelShiftMin(winStart(), e.start, e.end) * dpm).dp.roundToPx(), 0) }) {
                             if (dw >= 72f) Text(
                                 e.title, color = if (past && !inArchive && !bf) Color(0xFF9AA0B2) else Color.White,
                                 fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, raw = true

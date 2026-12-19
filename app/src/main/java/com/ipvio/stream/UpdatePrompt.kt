@@ -1,7 +1,10 @@
 package com.ipvio.stream
 
+import androidx.compose.foundation.border
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -16,7 +19,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
@@ -28,19 +30,19 @@ import kotlinx.coroutines.launch
 fun UpdatePromptHost() {
     val ctx = LocalContext.current
     val upd = AppUpdate.available
-    if (upd == null || AppUpdate.promptDismissed) return
+    if (upd == null || !UpdateLogic.promptVisible(true, AppUpdate.promptDismissed, AppUpdate.playbackActive)) return
     val scope = rememberCoroutineScope()
     var status by remember(upd) { mutableStateOf("") }
     var busy by remember(upd) { mutableStateOf(false) }
     val focus = remember { FocusRequester() }
-    LaunchedEffect(upd) { delay(150); runCatching { focus.requestFocus() } }
+    LaunchedEffect(upd) { focusSoon(FocusSwapLogic.waitMs(150)) { runCatching { focus.requestFocus() }.getOrDefault(false) } }   // T-230 (C2): as soon as it can take the focus
     Dialog(
         onDismissRequest = { if (!busy) AppUpdate.promptDismissed = true },
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
-        Box(Modifier.fillMaxSize().background(Color(0xE6000000)), contentAlignment = Alignment.Center) {
+        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.9f)), contentAlignment = Alignment.Center) {
             Column(
-                Modifier.widthIn(max = 560.dp).clip(RoundedCornerShape(20.dp)).background(Tok.GlassStrong).padding(32.dp),
+                Modifier.widthIn(max = 560.dp).clip(RoundedCornerShape(DS.RadiusPanel)).background(Tok.GlassStrong).border(DS.Line, DS.Hairline, RoundedCornerShape(DS.RadiusPanel)).padding(32.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
                 Text("Update verfügbar", color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold)
@@ -48,7 +50,11 @@ fun UpdatePromptHost() {
                     Lang.tr("Neue Version {0} (installiert: {1})").replace("{0}", upd.name).replace("{1}", AppUpdate.currentName(ctx)),
                     color = Tok.TextMid, fontSize = 18.sp, raw = true
                 )
-                if (upd.notes.isNotBlank()) Text(upd.notes, color = Muted, fontSize = 16.sp, lineHeight = 22.sp, raw = true)
+                // T-224l (P9): on touch long release notes scroll inside a capped box; the buttons stay on screen
+                if (upd.notes.isNotBlank()) {
+                    val notesMod = if (RestTouchLogic.updateNotesScroll(isTouch())) Modifier.heightIn(max = 160.dp).verticalScroll(rememberScrollState()) else Modifier
+                    Text(upd.notes, color = Muted, fontSize = 16.sp, lineHeight = 22.sp, raw = true, modifier = notesMod)
+                }
                 // T-015: update.json can mark an update as required. Back still closes the dialog (no lock-out when offline).
                 val required = AppUpdate.isRequired(ctx, upd)
                 if (required) Text("Dieses Update ist erforderlich.", color = Accent2, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)

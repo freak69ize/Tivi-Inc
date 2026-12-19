@@ -33,7 +33,19 @@ object Backup {
         // T-006: dual view, last live category, new episodes, imported lists, resume log (profile-scoped like the others)
         "ipvio_dual", "ipvio_live", "ipvio_newep", "ipvio_importedlists", "ipvio_resumelog",
         // 1.4: own order of categories (Live TV, movies, series)
-        "ipvio_catorder"
+        "ipvio_catorder",
+        // T-028: private categories
+        "ipvio_privatecats",
+        // T-139: favorite categories of Movies and Series
+        "ipvio_vodcatfavs",
+        // T-049d: Sports Hub settings
+        "ipvio_sportset",
+        // T-062: buttons of the Live TV player
+        "ipvio_playerbtns",
+        // T-153: own choice of TV guide channel per live channel
+        "ipvio_epgmap",
+        // T-275h (decision D5): Discover settings and recommendation profile; the pool cache in files/discover/ is not backed up
+        "ipvio_discover"
     )
 
     /** Own API keys (TMDB, OMDb); not profile-scoped. Only travel inside the encrypted part of a sync. */
@@ -74,10 +86,10 @@ object Backup {
         .joinToString(" ").ifBlank { "Android" }.take(60)
 
     /** Writes the backup and returns the file (or null on error). */
-    fun export(c: Context): File? = runCatching {
+    fun export(c: Context, chosen: Set<SyncLogic.Category> = BackupSelectLogic.ALL): File? = runCatching {
         val f = file(c)
         f.parentFile?.mkdirs()
-        f.writeText(exportText(c, false) ?: return null)
+        f.writeText(exportText(c, false, chosen) ?: return null)
         f
     }.getOrNull()
 
@@ -103,11 +115,17 @@ object Backup {
      */
     fun exportText(c: Context, withPlaylists: Boolean): String? = exportText(c, withPlaylists, false)
 
+    /** T-335: only the [chosen] parts; the default (all) gives the same text as before. A part left out is not in the file. */
+    fun exportText(c: Context, withPlaylists: Boolean, chosen: Set<SyncLogic.Category>): String? = exportText(c, withPlaylists, false, chosen)
+
     /** [includeEmpty] = also empty files, so restoring this text clears what was empty (safety copy for undo). */
-    private fun exportText(c: Context, withPlaylists: Boolean, includeEmpty: Boolean): String? = runCatching {
+    private fun exportText(
+        c: Context, withPlaylists: Boolean, includeEmpty: Boolean, chosen: Set<SyncLogic.Category> = BackupSelectLogic.ALL,
+    ): String? = runCatching {
         val root = JSONObject().put("v", 1).put("at", System.currentTimeMillis())
         val files = JSONObject()
         for (n in fileNames(c)) {
+            if (!BackupSelectLogic.includes(chosen, n)) continue
             val all = c.applicationContext.getSharedPreferences(n, Context.MODE_PRIVATE).all
             if (all.isEmpty() && !includeEmpty) continue
             files.put(n, prefsToJson(all))
@@ -122,13 +140,13 @@ object Backup {
      * (with backup servers) and the own API keys are added in encrypted form; without one they stay on the device.
      * Slow on weak devices (key derivation): call off the main thread.
      */
-    fun exportSync(c: Context, passphrase: String?): String? = runCatching {
+    fun exportSync(c: Context, passphrase: String?, chosen: Set<SyncLogic.Category> = BackupSelectLogic.ALL): String? = runCatching {
         val root = JSONObject().put("v", SyncLogic.FORMAT_VERSION).put("at", System.currentTimeMillis())
             .put("device", JSONObject().put("id", deviceId(c)).put("name", deviceName()))
             .put("app", BuildConfig.VERSION_NAME)
         val files = JSONObject()
         for (n in fileNames(c)) {
-            if (!SyncLogic.travels(n)) continue
+            if (!SyncLogic.travels(n) || !BackupSelectLogic.includes(chosen, n)) continue
             val all = c.applicationContext.getSharedPreferences(n, Context.MODE_PRIVATE).all
             val o = prefsToJson(all) { SyncLogic.deviceOnlyKey(n, it) }
             if (o.length() > 0) files.put(n, o)
@@ -291,6 +309,28 @@ object Backup {
         }
         e.commit()
     }
+
+    /** Copy of the data right before the last automatic merge of the live sync (W-010b); kept apart from the restore copy. */
+    private fun autoSafetyFile(c: Context): File = File(c.filesDir, "ipvio_before_autosync.json")
+
+    /** Saves the current data before the live sync writes merged data. False = could not save (then nothing is merged). */
+    fun saveAutoSafety(c: Context): Boolean = runCatching {
+        val now = exportText(c, false, true) ?: return false
+        val f = autoSafetyFile(c)
+        val tmp = File(f.path + ".tmp")
+        tmp.writeText(now)
+        tmp.renameTo(f) || run { f.writeText(now); true }
+    }.getOrDefault(false)
+
+    /** Time of the safety copy from the last automatic merge (ms), 0 = none. */
+    fun autoUndoAvailableAt(c: Context): Long = autoSafetyFile(c).let { if (it.exists()) it.lastModified() else 0L }
+
+    /** Puts back the data from right before the last automatic merge. Returns the number of files, below zero on error. */
+    fun undoLastAutoSync(c: Context): Int = runCatching {
+        val f = autoSafetyFile(c)
+        if (!f.exists() || f.length() > MAX_BYTES) return ERR_INVALID
+        restoreText(c, f.readText(), safety = false)
+    }.getOrDefault(ERR_INVALID)
 
     /** Time of the safety copy from the last restore (ms), 0 = none. */
     fun undoAvailableAt(c: Context): Long = safetyFile(c).let { if (it.exists()) it.lastModified() else 0L }

@@ -1,23 +1,45 @@
-# Build
-*.iml
-.gradle/
-.kotlin/
-build/
-/captures
-.externalNativeBuild
-.cxx
+# Private playlist extraction helper (never commit - contains no URL but is a local-only tool)
+extract_playlist_info.py
+playlist_categories_languages.csv
+ipvio_backup.json
 
-# Android Studio
-.idea/
+# Android
+*.apk
+*.aab
+build/
+.gradle/
+local.properties
+captures/
+.externalNativeBuild/
+.cxx/
 .DS_Store
 
-# Local machine and private data – never commit
-local.properties
+# Local secrets (CLAUDE.md section 10): API keys, OAuth client IDs, signing keys
 secrets.properties
+keystore.properties
 *.jks
 *.keystore
-keystore.properties
-*.apk
 
-# Full-size screenshot originals (the repository uses the smaller .jpg copies)
-docs/screenshots/*.png
+# impeccable-ignore-start
+# Ephemeral output, runtime state, and per-dev overrides.
+# The **/ prefix covers .impeccable at the repo root or in a nested workspace.
+# Shared artifacts stay tracked: config.json, live/config.json,
+# design.json, surfaces/*.md, critique/ignore.md.
+**/.impeccable/config.local.json
+**/.impeccable/hook.cache.json
+**/.impeccable/hook.pending.json
+**/.impeccable/*.png
+**/.impeccable/review/
+**/.impeccable/questions/
+**/.impeccable/live/server.json
+**/.impeccable/live/sessions/
+**/.impeccable/live/previews/
+**/.impeccable/live/annotations/
+**/.impeccable/live/cache/
+**/.impeccable/live/manual-edit-apply-transaction.json
+**/.impeccable/live/manual-edit-events.jsonl
+**/.impeccable/live/manual-edit-evidence/
+**/.impeccable/live/pending-manual-edits.json
+**/.impeccable/live/deferred-svelte-component-accepts.json
+**/.impeccable/live/*.png
+# impeccable-ignore-end

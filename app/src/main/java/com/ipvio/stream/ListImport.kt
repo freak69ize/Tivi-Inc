@@ -4,7 +4,7 @@ import java.io.ByteArrayInputStream
 import java.util.zip.ZipInputStream
 
 /**
- * Import of lists exported from other services (Letterboxd ZIP/CSV, MyAnimeList XML, Trakt JSON). Pure Kotlin so it can be unit tested.
+ * Import of lists exported from other services (Letterboxd ZIP/CSV, MyAnimeList XML). Trakt JSON is not supported. Pure Kotlin so it can be unit tested.
  * The parsers are tolerant: unknown columns/fields are ignored, anything without a title is skipped.
  */
 object ListImportLogic {
@@ -21,7 +21,7 @@ object ListImportLogic {
         val defaultStatus = if (lname.contains("watchlist") || lname.contains("plan")) Status.WATCHLIST else Status.WATCHED
         return when {
             t.startsWith("<") -> parseMal(t)
-            t.startsWith("[") || t.startsWith("{") -> parseTrakt(t, defaultStatus)
+            t.startsWith("[") || t.startsWith("{") -> emptyList()  // Trakt JSON files are not supported
             else -> parseCsv(t, defaultStatus)
         }
     }
@@ -102,52 +102,43 @@ object ListImportLogic {
             Row(title, null, st, !movie)
         }.toList()
 
-    /**
-     * Trakt JSON, tolerant: walks the whole document and takes every object that has a "movie" or "show" child with a "title",
-     * or (for flat lists) an object with "title" directly. "watchlist" in the file name or "listed_at" = watchlist.
-     */
-    fun parseTrakt(json: String, defaultStatus: Status): List<Row> {
-        val root = runCatching { org.json.JSONTokener(json).nextValue() }.getOrNull() ?: return emptyList()
-        val out = ArrayList<Row>()
-        fun row(o: org.json.JSONObject, series: Boolean?, parent: org.json.JSONObject?) {
-            val title = o.optString("title").trim()
-            if (title.isEmpty()) return
-            val listed = parent?.has("listed_at") == true && !parent.has("watched_at") && !parent.has("last_watched_at") && !parent.has("plays")
-            val st = if (listed) Status.WATCHLIST else defaultStatus
-            out.add(Row(title, o.optInt("year", 0).takeIf { it > 0 }, st, series))
-        }
-        fun walk(n: Any?) {
-            when (n) {
-                is org.json.JSONArray -> for (i in 0 until n.length()) walk(n.opt(i))
-                is org.json.JSONObject -> {
-                    val mv = n.optJSONObject("movie"); val sh = n.optJSONObject("show")
-                    when {
-                        mv != null -> row(mv, false, n)
-                        sh != null -> row(sh, true, n)
-                        n.has("title") -> row(n, null, null)
-                        else -> for (k in n.keys()) walk(n.opt(k))
-                    }
-                }
-            }
-        }
-        walk(root)
-        return out
-    }
 
     /** Matches rows against the library; returns pairs of (item, status). Same normalized title and (if both known) year ±1. */
-    fun match(rows: List<Row>, items: List<Item>): List<Pair<Item, Status>> {
-        val byTitle = HashMap<String, MutableList<Item>>()
-        for (i in items) if (i.kind != Kind.LIVE) byTitle.getOrPut(MatchLogic.norm(MatchLogic.searchTitle(i.title))) { ArrayList() }.add(i)
+    fun match(rows: List<Row>, items: List<Item>): List<Pair<Item, Status>> = matchChunks(rows, sequenceOf(items))
+
+    /**
+     * T-108e (E20): [match] over a playlist given in parts in playlist order ([chunks]; the database mode reads it page by
+     * page). Same result as [match] on the whole list: each row takes the first fitting title in playlist order.
+     */
+    fun matchChunks(rows: List<Row>, chunks: Sequence<List<Item>>): List<Pair<Item, Status>> = pairs(rows, hitsChunks(rows, chunks))
+
+    /** The hits of [matchChunks] in a list as found, one per row (null = not in the playlist), before duplicates are removed. */
+    fun pairs(rows: List<Row>, hits: Array<Item?>): List<Pair<Item, Status>> {
         val out = ArrayList<Pair<Item, Status>>()
         val seen = HashSet<String>()
-        for (r in rows) {
-            val c = byTitle[MatchLogic.norm(r.title)] ?: continue
-            val hit = c.firstOrNull { i ->
-                (r.year == null || i.year == null || Math.abs(r.year - i.year) <= 1) &&
-                    (r.series == null || (i.kind == Kind.SERIES) == r.series)
-            } ?: continue
+        for ((n, r) in rows.withIndex()) {
+            val hit = hits[n] ?: continue
             if (seen.add(hit.id + r.status)) out.add(hit to r.status)
         }
         return out
+    }
+
+    /** T-108 (E20): the title each row finds (first fitting title in playlist order over [chunks]); null = none. */
+    fun hitsChunks(rows: List<Row>, chunks: Sequence<List<Item>>): Array<Item?> {
+        val keys = rows.map { MatchLogic.norm(it.title) }
+        val hits = arrayOfNulls<Item>(rows.size)
+        for (items in chunks) {
+            val byTitle = HashMap<String, MutableList<Item>>()
+            for (i in items) if (i.kind != Kind.LIVE) byTitle.getOrPut(MatchLogic.norm(MatchLogic.searchTitle(i.title))) { ArrayList() }.add(i)
+            for ((n, r) in rows.withIndex()) {
+                if (hits[n] != null) continue
+                val c = byTitle[keys[n]] ?: continue
+                hits[n] = c.firstOrNull { i ->
+                    (r.year == null || i.year == null || Math.abs(r.year - i.year) <= 1) &&
+                        (r.series == null || (i.kind == Kind.SERIES) == r.series)
+                }
+            }
+        }
+        return hits
     }
 }

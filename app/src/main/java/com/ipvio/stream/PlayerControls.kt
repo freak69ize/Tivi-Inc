@@ -1,5 +1,8 @@
 package com.ipvio.stream
 
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -11,6 +14,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -40,7 +45,6 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -52,6 +56,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
@@ -72,8 +77,9 @@ fun PRoundButton(
     Box(
         modifier
             .focusProperties { canFocus = enabled }
-            .graphicsLayer { scaleX = sc; scaleY = sc }
-            .size(size)
+            // T-231 (focus audit B5): zoom drawn inside the focus node, so the focus search sees the real size (see FocusZoom.kt)
+            .focusZoom { sc }
+            .size(maxOf(size, touchMin()))   // T-224h (V17): at least 48 real dp on touch, 0.dp on TV = unchanged
             .clip(CircleShape)
             .background(if (f) Color.White else PT.BtnBg)
             .onFocusChanged { f = it.isFocused; if (it.isFocused) onLabel(label) }
@@ -116,13 +122,15 @@ fun PLiveChip(modifier: Modifier = Modifier, behindSec: Long = 0L) {
 fun PSkipPill(text: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
     var f by remember { mutableStateOf(false) }
     val sc by animateFloatAsState(if (f) focusScale(1.05f) else 1f, animationSpec = tween(120), label = "skip")
-    val shape = RoundedCornerShape(50)
+    val shape = RoundedCornerShape(DS.RadiusPillPercent)
     Row(
         modifier
-            .graphicsLayer { scaleX = sc; scaleY = sc }
-            .height(38.dp).clip(shape)
-            .background(if (f) DS.FocusFill else Color(0x8C000000))
-            .border(if (f) 3.dp else 1.dp, if (f) Accent1 else Color(0x59FFFFFF), shape)
+            // T-231 (focus audit B5): zoom drawn inside the focus node, so the focus search sees the real size (see FocusZoom.kt)
+            .focusZoom { sc }
+            .height(touchHeight(38.dp)).clip(shape)   // T-224h (V17)
+            // C15: glass token of the theme (was a fixed black); used by the skip and next-episode pills
+            .background(if (f) DS.FocusFill else Tok.Glass)
+            .border(if (f) 3.dp else 1.dp, if (f) DS.FocusFill else Color(0x59FFFFFF), shape)
             .onFocusChanged { f = it.isFocused }
             .clickable(onClick = onClick)
             .padding(horizontal = 16.dp),
@@ -149,7 +157,8 @@ fun PSeekTrack(
         val d = dur().coerceAtLeast(1L).toFloat()
         val w = size.width
         val cy = size.height / 2f
-        val th = (6f + 4f * fp).dp.toPx()
+        // A7: the track is 6 dp at rest and on focus (it used to grow to 10 dp); the handle still grows
+        val th = 6f.dp.toPx()
         val top = cy - th / 2f
         val rad = CornerRadius(th / 2f)
         drawRoundRect(PT.Track, Offset(0f, top), Size(w, th), rad)
@@ -201,12 +210,16 @@ fun PSeekBar(
     pos: () -> Long, dur: () -> Long, buffered: () -> Long, segs: () -> List<Seg>,
     scrubbing: () -> Boolean,
     onFocus: (Boolean) -> Unit,
-    onDown: () -> Unit, onSeekKey: (Int) -> Unit, onRepeat: (Int) -> Unit
+    onDown: () -> Unit, onSeekKey: (Int) -> Unit, onRepeat: (Int) -> Unit,
+    onTouchSeek: (x: Float, width: Int) -> Unit = { _, _ -> }
 ) {
     var f by remember { mutableStateOf(false) }
     val active = f || scrubbing()
     Box(
-        modifier.height(32.dp)
+        modifier.height(touchHeight(32.dp))   // T-224h (V17)
+            // Phones and tablets (#25): tapping or dragging on the timeline jumps to that position
+            .pointerInput(Unit) { detectTapGestures { o -> onTouchSeek(o.x, size.width) } }
+            .pointerInput(Unit) { detectHorizontalDragGestures { ch, _ -> onTouchSeek(ch.position.x, size.width) } }
             .onFocusChanged { f = it.isFocused; onFocus(it.isFocused) }
             .onKeyEvent { e ->
                 if (e.type != KeyEventType.KeyDown) false
@@ -251,25 +264,60 @@ fun PTimeRow(pos: () -> Long, dur: () -> Long) {
     }
 }
 
+/** Text on the picture in the chosen style (size, opacity and background box of its own settings group). */
+@Composable
+private fun OverlayText(text: String, size: Int, opacity: Int, bg: Boolean, bgOpacity: Int, modifier: Modifier = Modifier) {
+    val sp = when (size) { 0 -> 16f; 2 -> 30f; else -> 22f }
+    Text(
+        text, color = Color.White.copy(alpha = opacity / 100f), fontSize = sp.sp, fontWeight = FontWeight.SemiBold, style = TNUM, maxLines = 1,
+        modifier = modifier
+            .then(if (bg) Modifier.background(Color.Black.copy(alpha = bgOpacity / 100f), RoundedCornerShape(10.dp)) else Modifier)
+            .padding(horizontal = 12.dp, vertical = 6.dp)
+    )
+}
+
 /** The clock itself (size and opacity from the settings). */
 @Composable
 private fun ClockText(modifier: Modifier = Modifier) {
     var now by remember { mutableStateOf(System.currentTimeMillis()) }
     LaunchedEffect(Unit) { while (true) { now = System.currentTimeMillis(); kotlinx.coroutines.delay(10_000) } }
-    val sp = when (AppSettings.clockSize) { 0 -> 16f; 2 -> 30f; else -> 22f }
-    Text(
-        hhmm(now / 1000), color = Color.White.copy(alpha = AppSettings.clockOpacity / 100f), fontSize = sp.sp, fontWeight = FontWeight.SemiBold, style = TNUM, maxLines = 1,
-        modifier = modifier
-            .then(if (AppSettings.clockBg) Modifier.background(Color.Black.copy(alpha = AppSettings.clockBgOpacity / 100f), RoundedCornerShape(10.dp)) else Modifier)
-            .padding(horizontal = 12.dp, vertical = 6.dp)
+    OverlayText(
+        hhmm(now / 1000), AppSettings.clockSize, AppSettings.clockOpacity, AppSettings.clockBg, AppSettings.clockBgOpacity, modifier
     )
 }
 
-/** Clock on screen: fully in the chosen corner (narrow margin). */
+/** Corner of the picture as an alignment: 0 top right, 1 top left, 2 bottom right, 3 bottom left. */
+private fun cornerAlign(corner: Int): Alignment = when (corner) { 0 -> Alignment.TopEnd; 1 -> Alignment.TopStart; 2 -> Alignment.BottomEnd; else -> Alignment.BottomStart }
+
+/** Clock and end time on the picture (T-208). Each shows only when its own switch is on; the controls must be hidden. */
 @Composable
-fun BoxScope.PClock() {
-    val al = when (AppSettings.clockPos) { 0 -> Alignment.TopEnd; 1 -> Alignment.TopStart; 2 -> Alignment.BottomEnd; else -> Alignment.BottomStart }
-    ClockText(Modifier.align(al).padding(12.dp))
+fun BoxScope.POverlays(pos: () -> Long, dur: () -> Long, speed: () -> Float) {
+    val clockOn = AppSettings.clockOn
+    val endOn = AppSettings.endOverlayOn
+    if (ClockLayoutLogic.stacked(clockOn, AppSettings.clockPos, endOn, AppSettings.endOverlayPos)) {
+        // Same corner: one column, clock first
+        Column(
+            Modifier.align(cornerAlign(AppSettings.clockPos)).padding(12.dp),
+            horizontalAlignment = if (ClockLayoutLogic.rightSide(AppSettings.clockPos)) Alignment.End else Alignment.Start,
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            ClockText()
+            EndTimeText(pos, dur, speed)
+        }
+        return
+    }
+    if (clockOn) ClockText(Modifier.align(cornerAlign(AppSettings.clockPos)).padding(12.dp))
+    if (endOn) EndTimeText(pos, dur, speed, Modifier.align(cornerAlign(AppSettings.endOverlayPos)).padding(12.dp))
+}
+
+/** End time on the picture: "Endet um hh:mm" with the end-time settings. */
+@Composable
+private fun EndTimeText(pos: () -> Long, dur: () -> Long, speed: () -> Float, modifier: Modifier = Modifier) {
+    val remain = (dur() - pos()).coerceAtLeast(0L)
+    OverlayText(
+        ClockLayoutLogic.endTimeText(AppSettings.endOverlayLabel, hhmm(endClockSec(System.currentTimeMillis(), remain, speed())), Lang.tr("Endet um {0}")),
+        AppSettings.endOverlaySize, AppSettings.endOverlayOpacity, AppSettings.endOverlayBg, AppSettings.endOverlayBgOpacity, modifier
+    )
 }
 
 /** Preview of the clock in the settings: only the clock in real size and opacity in front of a picture background (without corner pattern). */
@@ -279,7 +327,7 @@ fun ClockSample(modifier: Modifier = Modifier) {
     Box(
         modifier.width(220.dp).height(84.dp).clip(shape)
             .background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color(0xFF3A5A8C), Color(0xFFB07A3C), Color(0xFF1E3A2F))))
-            .border(1.dp, Color(0x33FFFFFF), shape),
+            .border(1.dp, DS.Overlay3, shape),
         contentAlignment = Alignment.Center
     ) { ClockText() }
 }
@@ -288,7 +336,7 @@ fun ClockSample(modifier: Modifier = Modifier) {
 fun PEndsAt(pos: () -> Long, dur: () -> Long, speed: () -> Float) {
     val remain = (dur() - pos()).coerceAtLeast(0L)
     Text(
-        "Endet um " + hhmm(endClockSec(System.currentTimeMillis(), remain, speed())),
+        Lang.tr("Endet um {0}").replace("{0}", hhmm(endClockSec(System.currentTimeMillis(), remain, speed()))),
         color = Muted, fontSize = 14.sp, style = TNUM, maxLines = 1
     )
 }
@@ -302,9 +350,13 @@ fun PEndsAt(pos: () -> Long, dur: () -> Long, speed: () -> Float) {
 fun BoxScope.PPanelFrame(
     width: Dp, title: String, hint: String,
     modifier: Modifier = Modifier,
+    /** T-224h (V6): on touch the rows scroll when the panel is higher than the screen. Not for panels that hold a LazyColumn. */
+    scroll: Boolean = false,
     content: @Composable ColumnScope.() -> Unit
 ) {
-    val maxH = (LocalConfiguration.current.screenHeightDp - 64).coerceAtLeast(240).dp
+    val touch = isTouch()
+    // T-224h (V6): on touch the real screen height is converted to app dp (the density is scaled); TV: as before
+    val maxH = PlayerTouchLogic.panelMaxDp(touch, LocalConfiguration.current.screenHeightDp, LocalUiFactor.current, 64, 240).dp
     val shape = RoundedCornerShape(PT.PanelRadius)
     Column(
         Modifier.align(Alignment.TopEnd).padding(top = PT.MarginY, end = PT.MarginY)
@@ -315,11 +367,13 @@ fun BoxScope.PPanelFrame(
             .focusProperties { exitTo { FocusRequester.Cancel } }
             .focusGroup()
             .then(modifier)
+            .touchSwallow()   // T-224h (V5): a tap inside the panel does not close it
             .padding(24.dp)
     ) {
         Text(title, color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1)
         Text(hint, color = Muted, fontSize = 14.sp, maxLines = 1, modifier = Modifier.padding(top = 2.dp, bottom = 16.dp))
-        content()
+        if (touch && scroll) Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), content = content)
+        else content()
     }
 }
 
@@ -330,6 +384,8 @@ fun BoxScope.PPanelFrame(
 @Composable
 fun BoxScope.PSimplePanel(
     width: Dp, title: String, hint: String, onClose: () -> Unit, leftBack: Boolean = false,
+    /** T-224h (V6): true only for panels of plain rows; a panel that holds a LazyColumn must not (it scrolls itself). */
+    scroll: Boolean = false,
     content: @Composable ColumnScope.() -> Unit
 ) {
     PPanelFrame(
@@ -340,6 +396,7 @@ fun BoxScope.PSimplePanel(
             }
             // Swallow Right only after the rows: rows with an arrow open their submenu with it, otherwise the focus stays in the menu
             .onKeyEvent { e -> e.type == KeyEventType.KeyDown && e.key == Key.DirectionRight },
+        scroll = scroll,
         content = content
     )
 }
@@ -349,7 +406,7 @@ fun BoxScope.PSimplePanel(
 fun PPanelRow(
     text: String, selected: Boolean, modifier: Modifier = Modifier,
     trailing: String? = null, chevron: Boolean = false, tinted: Boolean = false,
-    trailingIcon: AIcon? = null, raw: Boolean = false, onClick: () -> Unit
+    trailingIcon: AIcon? = null, raw: Boolean = false, nameSize: TextUnit = 17.sp, onClick: () -> Unit
 ) {
     var f by remember { mutableStateOf(false) }
     val shape = RoundedCornerShape(DS.RadiusS)
@@ -365,7 +422,7 @@ fun PPanelRow(
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(
-            text, color = if (f) PT.Ink else Color.White, fontSize = 17.sp,
+            text, color = if (f) PT.Ink else Color.White, fontSize = nameSize,
             fontWeight = if (selected || f) FontWeight.Bold else FontWeight.Medium,
             maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f), raw = raw
         )

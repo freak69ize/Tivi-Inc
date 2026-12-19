@@ -128,4 +128,124 @@ class PhoneImportTest {
         assertTrue(PhoneImportLogic.page(1).contains("Send to TV"))
         assertTrue(PhoneImportLogic.message(7, "ok").contains("Envoyé"))
     }
+
+    @Test fun vpnSectionOnlyWhenTheTvOffersIt() {
+        assertFalse(PhoneImportLogic.page(1).contains("id=\"vf\""))
+        val withVpn = PhoneImportLogic.page(1, PhoneImportLogic.Features(vpn = true))
+        assertTrue(withVpn.contains("id=\"vf\""))
+        assertTrue(withVpn.contains("fetch('/vpn?code="))
+        assertTrue(withVpn.contains("WireGuard configuration (VPN)"))
+    }
+
+    @Test fun uploadScriptsAreClosed() {
+        // A missing closing brace left the upload functions undefined: tapping "Upload" did nothing (playlist file, list, VPN)
+        val page = PhoneImportLogic.page(1, PhoneImportLogic.Features(true, true, true, true, true, true, true))
+        val scripts = Regex("<script>(.*?)</script>", RegexOption.DOT_MATCHES_ALL).findAll(page).map { it.groupValues[1] }.toList()
+        assertTrue(scripts.isNotEmpty())
+        for (js in scripts) assertEquals(js.count { it == '{' }, js.count { it == '}' })
+    }
+
+    /** T-134: the Diagnostics server (only the report set) opens the report page at the address the TV shows. */
+    @Test fun diagnosticsAddressOpensTheReportPage() {
+        val pi = PhoneImport { }
+        pi.crash = { "report line" }
+        assertTrue(pi.start())
+        try {
+            val form = rawRequest(pi.port, "GET " + PhoneImportLogic.DIAG_PATH, ByteArray(0))
+            assertTrue(form, form.startsWith("HTTP/1.1 200"))
+            assertTrue(form.contains("name=\"code\""))
+            val report = rawRequest(pi.port, "GET " + PhoneImportLogic.DIAG_PATH + "?code=" + pi.code, ByteArray(0))
+            assertTrue(report.startsWith("HTTP/1.1 200"))
+            assertTrue(report.contains("report line"))
+            // the old address: this server has no transfer page
+            assertTrue(rawRequest(pi.port, "GET /transfer", ByteArray(0)).startsWith("HTTP/1.1 404"))
+        } finally { pi.stop() }
+    }
+
+    @Test fun restoreOnlyPage_linkedOnlyWithoutTransfer() {
+        // T-140: the Add playlist screen can restore a backup but not offer one for download
+        val onlyRestore = PhoneImportLogic.page(1, PhoneImportLogic.Features(restore = true))
+        assertTrue(onlyRestore.contains("href=\"/restore\""))
+        assertFalse(PhoneImportLogic.page(1).contains("href=\"/restore\""))
+        // with the full transfer page the link to it is enough
+        assertFalse(PhoneImportLogic.page(1, PhoneImportLogic.Features(transfer = true, restore = true)).contains("href=\"/restore\""))
+        val p = PhoneImportLogic.restorePage(1)
+        assertTrue(p.contains("/restore?code="))
+        assertFalse(p.contains("action=\"/backup\""))   // no download of the backup (it holds the logins)
+    }
+
+    // T-219: API keys from the phone remote
+    @Test fun mergeKeys_keepsStoredKeysThePhoneDidNotSend() {
+        val stored = mapOf("tmdb" to "T1", "omdb" to "O1", "os" to "S1", "sd" to "D1")
+        assertEquals(mapOf("tmdb" to "T2", "omdb" to "O1", "os" to "S1", "sd" to "D1"), PhoneImportLogic.mergeKeys(stored, mapOf("tmdb" to "T2")))
+    }
+
+    @Test fun mergeKeys_ignoresBlankAndUnknownFields() {
+        val stored = mapOf("tmdb" to "T1", "omdb" to "", "os" to "", "sd" to "")
+        val m = PhoneImportLogic.mergeKeys(stored, mapOf("tmdb" to "", "omdb" to "O2", "code" to "1234", "x" to "y"))
+        assertEquals(mapOf("tmdb" to "T1", "omdb" to "O2", "os" to "", "sd" to ""), m)
+    }
+
+    // T-354: the MDBList key comes with the other keys from the phone (letters and digits only)
+    @Test fun toKeys_takesTheMdbListKeyTrimmedAndCleaned() {
+        val k = PhoneImportLogic.toKeys(mapOf("tmdb" to " T1 ", "mdb" to " ab-12 ", "code" to "1234"))
+        assertEquals(mapOf("tmdb" to "T1", "mdb" to "ab12"), k)
+    }
+
+    @Test fun mergeKeys_keepsStoredMdbListKeyWhenPhoneSendsNone() {
+        val m = PhoneImportLogic.mergeKeys(mapOf("tmdb" to "T1", "mdb" to "M1"), mapOf("tmdb" to "T2"))
+        assertEquals(mapOf("tmdb" to "T2", "mdb" to "M1"), m)
+    }
+
+    // T-326a: the keys form is served only after the code was typed on the phone
+    @Test fun keysLoginPage_showsOnlyTheCodeField() {
+        val p = PhoneImportLogic.keysLoginPage(1)
+        assertTrue(p.contains("action=\"/keys/open\""))
+        assertTrue(p.contains("name=\"code\""))
+        assertFalse(p.contains("name=\"tmdb\""))
+        assertFalse(p.contains("sessionStorage"))
+    }
+
+    @Test fun keysPage_hasNoPrefillAndCarriesTheVerifiedCode() {
+        val p = PhoneImportLogic.keysPage(1, "1234")
+        assertTrue(p.contains("<input type=\"hidden\" name=\"code\" value=\"1234\">"))
+        assertTrue(p.contains("name=\"tmdb\""))
+        assertTrue(p.contains("action=\"/keys\""))
+        assertFalse(p.contains("sessionStorage"))
+    }
+
+    @Test fun keysPage_hiddenCodeKeepsOnlyDigits() {
+        val p = PhoneImportLogic.keysPage(1, "1<b>2")
+        assertTrue(p.contains("value=\"12\""))
+        assertFalse(p.contains("<b>"))
+    }
+
+    @Test fun keysRoute_needsTheCodeBeforeTheForm() {
+        val got = mutableListOf<Map<String, String>>()
+        val pi = PhoneImport { }
+        pi.onKeys = { got.add(it) }
+        assertTrue(pi.start())
+        try {
+            val first = rawRequest(pi.port, "GET /keys", ByteArray(0))
+            assertTrue(first.startsWith("HTTP/1.1 200"))
+            assertFalse(first.contains("name=\"tmdb\""))
+            assertTrue(rawRequest(pi.port, "POST /keys/open", "code=x".toByteArray()).startsWith("HTTP/1.1 403"))
+            val good = rawRequest(pi.port, "POST /keys/open", "code=${pi.code}".toByteArray())
+            assertTrue(good.startsWith("HTTP/1.1 200"))
+            assertTrue(good.contains("name=\"tmdb\""))
+            assertTrue(good.contains("value=\"${pi.code}\""))
+            assertTrue(rawRequest(pi.port, "POST /keys", "code=${pi.code}&tmdb=T9".toByteArray()).startsWith("HTTP/1.1 200"))
+            assertEquals("T9", got.single()["tmdb"])
+        } finally { pi.stop() }
+    }
+
+    @Test fun keysOpenRoute_locksAfterFiveWrongCodes() {
+        val pi = PhoneImport { }
+        pi.onKeys = { }
+        assertTrue(pi.start())
+        try {
+            repeat(5) { rawRequest(pi.port, "POST /keys/open", "code=x".toByteArray()) }
+            assertTrue(rawRequest(pi.port, "POST /keys/open", "code=${pi.code}".toByteArray()).startsWith("HTTP/1.1 429"))
+        } finally { pi.stop() }
+    }
 }

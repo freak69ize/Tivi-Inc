@@ -39,6 +39,8 @@ class PlaylistLogicTest {
         )
         for (e in list) assertFalse(PlaylistLogic.friendlyError(e).contains("geheim"))
         assertEquals("Keine Sender in der Playlist gefunden.", PlaylistLogic.friendlyError(PlaylistError("Keine Sender in der Playlist gefunden.")))
+        // Out of memory must show the text the add screen recognises (it then offers "Sprachen wählen")
+        assertEquals(PlaylistLogic.TOO_BIG_HINT, PlaylistLogic.friendlyError(OutOfMemoryError()))
         assertTrue(PlaylistLogic.httpError(403).contains("403"))
     }
 
@@ -112,5 +114,42 @@ class Runde14ListTest {
         assertFalse(s.contains("  "))
         // shortened at a word boundary
         assertTrue(s.removeSuffix("…").split(" ").all { it.startsWith("Wort") && it.length > 4 })
+    }
+
+    @Test fun unexpectedLoadError_namesThePlaceInTheApp() {
+        val e = runCatching { error("boom") }.exceptionOrNull()!!
+        val msg = PlaylistLogic.friendlyError(e)
+        assertTrue(msg, msg.startsWith("Laden fehlgeschlagen (IllegalStateException, PlaylistLogicTest.kt:"))
+    }
+
+    @Test fun apiIsTriedWhenGetPhpDeliversNothing() {
+        val tried = { e: java.io.IOException -> PlaylistLogic.apiAfterNoData(e, hasData = false) }
+        assertTrue(tried(java.net.SocketException("Connection reset")))
+        assertTrue(tried(java.io.IOException("unexpected end of stream on http://s.tv/...")))
+        assertTrue(tried(java.net.SocketTimeoutException("timeout")))
+        assertFalse(tried(java.net.UnknownHostException("s.tv")))
+        assertFalse(tried(java.net.ConnectException("refused")))
+        assertFalse(tried(javax.net.ssl.SSLHandshakeException("bad certificate")))
+        assertFalse(tried(java.io.IOException("write failed: ENOSPC (No space left on device)")))
+        // Cut off in the middle of the list: the retry with resume stays
+        assertFalse(PlaylistLogic.apiAfterNoData(java.net.SocketException("Connection reset"), hasData = true))
+    }
+
+    /** #282 against a real socket: the server reads the request and resets the connection, as the provider does. */
+    @Test fun resetFromARealSocketLeadsToTheApi() {
+        java.net.ServerSocket(0, 5, java.net.InetAddress.getByName("127.0.0.1")).use { server ->
+            val t = Thread {
+                runCatching {
+                    while (true) server.accept().use { s ->
+                        s.getInputStream().read(ByteArray(4096))
+                        s.setSoLinger(true, 0)   // close with a TCP reset
+                    }
+                }
+            }.apply { isDaemon = true; start() }
+            val request = okhttp3.Request.Builder().url("http://127.0.0.1:" + server.localPort + "/get.php").build()
+            val error = runCatching { okhttp3.OkHttpClient().newCall(request).execute().close() }.exceptionOrNull()
+            assertTrue("expected an IOException, got $error", error is java.io.IOException)
+            assertTrue(PlaylistLogic.apiAfterNoData(error as java.io.IOException, hasData = false))
+        }
     }
 }

@@ -65,10 +65,11 @@ fun BoxScope.SubSearchPanel(
             )
             else -> LazyColumn(verticalArrangement = Arrangement.spacedBy(PT.RowGap)) {
                 itemsIndexed(r.hits.take(MAX_HITS)) { i, h ->
-                    val tag = (if (h.hi) "CC · " else "") + h.provider
+                    val tag = (if (h.hi) "CC · " else "") + SubSearchLogic.downloadsShort(h.downloads).let { if (it.isEmpty()) "" else "↓$it · " } + h.provider
                     PPanelRow(
                         SubSearchLogic.label(h), false, if (i == 0) Modifier.focusRequester(focus) else Modifier,
-                        trailing = if (loading == h.provider + h.ref) Lang.tr("lädt …") else tag, raw = true
+                        trailing = if (loading == h.provider + h.ref) Lang.tr("lädt …") else tag, raw = true,
+                        nameSize = 15.sp
                     ) {
                         if (loading != null) return@PPanelRow
                         loading = h.provider + h.ref; error = null

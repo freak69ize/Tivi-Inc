@@ -4,6 +4,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -29,7 +30,6 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
@@ -37,6 +37,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
 import kotlinx.coroutines.launch
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.type
+import androidx.compose.foundation.layout.widthIn
 
 /** Targets in the header that other parts address directly (e.g. "Show all" of the first row: Up = profile). */
 object HeaderFocus {
@@ -64,28 +71,48 @@ fun HeaderBar(
     showView: Boolean = false,
     firstIsContent: Boolean = false,
     /** Area for the playlist selection: 1 movies, 2 series, otherwise the general switch. */
-    areaTab: Int = -1
+    areaTab: Int = -1,
+    /** Left on the search pill (the first element): into the sidebar. true = handled. */
+    onLeftEdge: () -> Boolean = { false },
+    /** The search pill; false on the Settings tab, which has its own search for settings (T-163). */
+    showSearch: Boolean = true
 ) {
     Row(
-        modifier.fillMaxWidth().padding(start = dpx(38), end = dpx(36), top = dpx(14)).height(dpx(52)),
+        // T-224a: on touch the row grows so its buttons reach 48 real dp, plus the 2 px frame of the bell group
+        // (touchMin is 0 on TV, so the row stays 52 design px there)
+        modifier.fillMaxWidth().padding(start = dpx(38), end = dpx(36), top = dpx(14)).height(maxOf(dpx(52), touchMin() + dpx(4))),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        SearchPill(if (tabs.isEmpty()) 467 else 330, onSearch)
-        if (tabs.isNotEmpty()) {
-            Spacer(Modifier.width(dpx(22)))
-            Row(horizontalArrangement = Arrangement.spacedBy(dpx(8)), verticalAlignment = Alignment.CenterVertically) {
-                tabs.forEachIndexed { i, t ->
-                    NavTab(t, if (i == 0) (if (firstIsContent) ContentFocus.req else HeaderFocus.firstTab) else null)
+        // Left group with weight: a weighted child is measured after the fixed ones, so playlist, clock, bell and profile
+        // keep their size. Before, a long playlist name squeezed the profile circle until it was almost invisible.
+        // T-224d (M24): on touch the left group scrolls sideways, so the last tab is never cut off and unreachable
+        Row(
+            Modifier.weight(1f).clipToBounds().then(if (isTouch()) Modifier.horizontalScroll(androidx.compose.foundation.rememberScrollState()) else Modifier),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            if (showSearch) SearchPill(if (tabs.isEmpty()) 467 else 330, onSearch, onLeftEdge)
+            if (tabs.isNotEmpty()) {
+                Spacer(Modifier.width(dpx(22)))
+                // T-230 (audit B7): Up from the content into the tabs goes to the last focused tab, not to the nearest one.
+                // HeaderFocus.returnTo (a direct request) keeps its own target.
+                val tabChoice = remember { FocusChoice() }
+                Row(Modifier.enterRemembered(tabChoice), horizontalArrangement = Arrangement.spacedBy(dpx(8)), verticalAlignment = Alignment.CenterVertically) {
+                    tabs.forEachIndexed { i, t ->
+                        NavTab(t, if (i == 0) (if (firstIsContent) ContentFocus.req else HeaderFocus.firstTab) else null, tabChoice)
+                    }
                 }
             }
         }
-        Spacer(Modifier.weight(1f))
+        Spacer(Modifier.width(dpx(14)))
         if (showView) {
             ViewButton()
             Spacer(Modifier.width(dpx(14)))
         }
         if (PlaylistStore.lists.size > 1) {
-            if (areaTab in 1..2) AreaPlaylistPill(areaTab) else PlaylistSwitchButton()
+            // At most 280 design pixels wide: a long playlist name is cut instead of pushing the icons out
+            Box(Modifier.widthIn(max = dpx(280))) {
+                if (areaTab in 1..2) AreaPlaylistPill(areaTab) else PlaylistSwitchButton()
+            }
             Spacer(Modifier.width(dpx(14)))
         }
         // Time and date right next to the notification bell (the only clock on screen)
@@ -93,20 +120,38 @@ fun HeaderBar(
             ClockPill()
             Spacer(Modifier.width(dpx(14)))
         }
-        BellButton(onReminder, onNewEpisode)
-        Spacer(Modifier.width(dpx(14)))
-        ProfileCircle(onProfile)
+        // A6: bell and profile share one glass group (no surface per icon). Height 52 dp = header height.
+        Row(
+            Modifier.clip(RoundedCornerShape(DS.RadiusPillPercent))
+                .background(DS.Overlay1)
+                .border(DS.Line, DS.GlassLine, RoundedCornerShape(DS.RadiusPillPercent))
+                .padding(dpx(2)),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            ReloadButton()   // T-171 (#232)
+            BellButton(onReminder, onNewEpisode)
+            ProfileCircle(onProfile)
+        }
+        // T-217: while the genre detection card shows at the top right (MetaBadge), keep room for it, as BrowseScreen does,
+        // so the bell and profile buttons stay visible and reachable
+        if (Classifier.running && Classifier.total > 0) {
+            Spacer(Modifier.width(HeaderRoomLogic.reserveDp(MetaBadgeWidth.value, MetaBadgeEnd.value, dpx(36).value).dp))
+        }
     }
 }
 
 @Composable
-private fun SearchPill(w: Int, onClick: () -> Unit) {
+private fun SearchPill(w: Int, onClick: () -> Unit, onLeft: () -> Boolean) {
     var f by remember { mutableStateOf(false) }
-    val shape = RoundedCornerShape(50)
+    val shape = RoundedCornerShape(DS.RadiusField)   // B-132: the search is an input field, a rectangle
     Row(
-        Modifier.width(dpx(w)).height(dpx(50)).clip(shape)
-            .background(if (f) DS.FocusFill else Color(0xCC0E0E12))
-            .border(1.dp, if (f) DS.FocusFill else Color(0x33FFFFFF), shape)
+        // Left: into the sidebar. Without it Compose found nothing to the left and Android entered the screen again
+        // from the right edge, so the focus jumped to the profile circle.
+        Modifier.onPreviewKeyEvent { e ->
+            e.type == KeyEventType.KeyDown && e.key == Key.DirectionLeft && SidebarPrefs.pos == SidebarPrefs.LEFT && onLeft()
+        }.width(dpx(w)).height(touchHeight(dpx(50))).clip(shape)   // T-224a
+            .background(if (f) DS.FocusFill else Color.Black.copy(alpha = 0.8f))
+            .border(1.dp, if (f) DS.FocusFill else DS.GlassLine, shape)
             .onFocusChanged { f = it.isFocused }
             .trackFocus()
             .clickable(onClick = onClick)
@@ -114,17 +159,17 @@ private fun SearchPill(w: Int, onClick: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(dpx(14))
     ) {
-        MenuIcon(4, if (f) DS.FocusInk else Color(0xFFD0D0D6), Modifier.size(dpx(22)))
+        MenuIcon(4, if (f) DS.FocusInk else Tok.TextMid, Modifier.size(dpx(22)))
         Text("Suche nach Sendern, Filmen, Serien …", color = if (f) DS.FocusInk else Tok.TextLow, fontSize = spx(16), maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
 /** Tab: calm (text and icon on a light surface), selected: white surface with dark text. */
 @Composable
-private fun NavTab(t: HeaderTab, fixedReq: FocusRequester?) {
+private fun NavTab(t: HeaderTab, fixedReq: FocusRequester?, choice: FocusChoice? = null) {
     var f by remember { mutableStateOf(false) }
-    val s by animateFloatAsState(if (f) focusScale(1.05f) else 1f, label = "navtab")
-    val shape = RoundedCornerShape(50)
+    val s by animateFloatAsState(if (f) focusScale(1.05f) else 1f, focusTween(), label = "navtab")
+    val shape = RoundedCornerShape(DS.RadiusPillPercent)
     // Back from "All …", "Newly added", "Top rated" or "Categories": highlight the same tab again
     // Only ONE focusRequester per element (two on one element: the return focus did not work for the first tab)
     val own = remember { FocusRequester() }
@@ -132,20 +177,23 @@ private fun NavTab(t: HeaderTab, fixedReq: FocusRequester?) {
     LaunchedEffect(Unit) {
         if (HeaderFocus.returnTo == t.id) {
             HeaderFocus.returnTo = null
-            repeat(40) { kotlinx.coroutines.delay(100); if (runCatching { back.requestFocus() }.getOrDefault(false)) return@LaunchedEffect }
+            // T-069d: from the next frame on (before: first try after 100 ms); gives up after the same 4 s
+            focusSoon(4_000) { runCatching { back.requestFocus() }.getOrDefault(false) }
         }
     }
     Row(
-        Modifier.graphicsLayer { scaleX = s; scaleY = s }.height(dpx(44)).clip(shape)
-            .background(if (f) DS.FocusFill else Color(0x14FFFFFF))
-            .onFocusChanged { f = it.isFocused }
+        Modifier.focusZoom { s }.height(touchHeight(dpx(44))).clip(shape)   // T-224a
+            // T-113: glass pill with a hairline at rest, white on focus (docs/DESIGN.md 4.1)
+            .background(if (f) DS.FocusFill else DS.Overlay1)
+            .border(DS.Line, if (f) DS.FocusFill else DS.GlassLine, shape)
+            .onFocusChanged { f = it.isFocused; if (it.isFocused) choice?.target = back }   // T-230: remembered by the tab row
             .trackFocus(back)
             .clickable { HeaderFocus.returnTo = t.id; t.onClick() }
             .padding(horizontal = dpx(18)),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(dpx(9))
     ) {
-        AppIcon(t.icon, if (f) DS.FocusInk else Color(0xFFD8D8DE), size = dpx(18))
+        AppIcon(t.icon, if (f) DS.FocusInk else Tok.TextMid, size = dpx(18))
         Text(t.label, color = if (f) DS.FocusInk else Color.White, fontSize = spx(16), fontWeight = FontWeight.SemiBold, maxLines = 1)
     }
 }
@@ -154,9 +202,9 @@ private fun NavTab(t: HeaderTab, fixedReq: FocusRequester?) {
 private fun RoundHeaderButton(icon: AIcon, modifier: Modifier = Modifier, onClick: () -> Unit, extra: @Composable () -> Unit = {}) {
     var f by remember { mutableStateOf(false) }
     Box(
-        modifier.size(dpx(48)).clip(CircleShape)
-            .background(if (f) DS.FocusFill else Tok.Glass)
-            .border(1.dp, if (f) DS.FocusFill else Color(0x26FFFFFF), CircleShape)
+        modifier.size(touchHeight(dpx(48))).clip(CircleShape)   // T-224a: 48 real dp on touch
+            // T-113: icon only at rest (no surface, no ring), white circle on focus (docs/DESIGN.md 4.1)
+            .background(if (f) DS.FocusFill else Color.Transparent)
             .onFocusChanged { f = it.isFocused }
             .trackFocus()
             .clickable(onClick = onClick),
@@ -172,9 +220,9 @@ private fun RoundHeaderButton(icon: AIcon, modifier: Modifier = Modifier, onClic
 private fun TextHeaderButton(label: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
     var f by remember { mutableStateOf(false) }
     Box(
-        modifier.height(dpx(48)).clip(CircleShape)
-            .background(if (f) DS.FocusFill else Tok.Glass)
-            .border(1.dp, if (f) DS.FocusFill else Color(0x26FFFFFF), CircleShape)
+        modifier.height(touchHeight(dpx(48))).clip(CircleShape)   // T-224a
+            // T-113: icon only at rest (no surface, no ring), white circle on focus (docs/DESIGN.md 4.1)
+            .background(if (f) DS.FocusFill else Color.Transparent)
             .onFocusChanged { f = it.isFocused }
             .trackFocus()
             .clickable(onClick = onClick)
@@ -200,12 +248,12 @@ private fun ViewButton() {
                 onDismissRequest = { open = false }, properties = PopupProperties(focusable = true)
             ) {
                 Column(
-                    Modifier.width(dpx(600)).clip(RoundedCornerShape(dpx(16))).background(Color(0xF5141418))
-                        .border(1.dp, Color(0x26FFFFFF), RoundedCornerShape(dpx(16))).padding(dpx(22)),
+                    Modifier.width(dpx(600)).clip(RoundedCornerShape(DS.RadiusPanel)).background(Tok.GlassStrong)
+                        .border(DS.Line, DS.Hairline, RoundedCornerShape(DS.RadiusPanel)).padding(dpx(22)),
                     verticalArrangement = Arrangement.spacedBy(dpx(14))
                 ) {
                     Text("Ansicht", color = Color.White, fontSize = spx(20), fontWeight = FontWeight.Bold)
-                    Text("Kartengröße", color = Muted, fontSize = spx(14))
+                    Text("Kartengröße", color = Muted, fontSize = spx(15))
                     Row(horizontalArrangement = Arrangement.spacedBy(dpx(8))) {
                         listOf("Klein", "Normal", "Groß").forEachIndexed { i, l ->
                             ChoiceChip(l, General.cardSize == i, if (i == General.cardSize) Modifier.focusRequester(first) else Modifier) {
@@ -213,25 +261,25 @@ private fun ViewButton() {
                             }
                         }
                     }
-                    Text("Bilder bei Filmen und Serien", color = Muted, fontSize = spx(14))
+                    Text("Bilder bei Filmen und Serien", color = Muted, fontSize = spx(15))
                     Row(horizontalArrangement = Arrangement.spacedBy(dpx(8))) {
                         listOf("Cover", "Szenenbild").forEachIndexed { i, l ->
                             ChoiceChip(l, General.cardArt == i, Modifier) { General.setCardView(ctx, General.cardSize, i) }
                         }
                     }
-                    Text("Vorschau beim Markieren", color = Muted, fontSize = spx(14))
+                    Text("Vorschau beim Markieren", color = Muted, fontSize = spx(15))
                     Row(horizontalArrangement = Arrangement.spacedBy(dpx(8))) {
                         listOf("Infos auf dem Poster", "Breites Szenenbild").forEachIndexed { i, l ->
                             ChoiceChip(l, General.previewStyle == i, Modifier) { General.setPreviewStyle(ctx, i) }
                         }
                     }
-                    Text("Schriftgröße (gilt für die ganze App)", color = Muted, fontSize = spx(14))
+                    Text("Schriftgröße (gilt für die ganze App)", color = Muted, fontSize = spx(15))
                     Row(horizontalArrangement = Arrangement.spacedBy(dpx(8))) {
                         General.TEXT_SCALES.forEachIndexed { i, l ->
                             ChoiceChip(l, General.textScaleIdx == i, Modifier) { General.setTextScale(ctx, i) }
                         }
                     }
-                    Text("Zurück schließt dieses Fenster", color = Muted, fontSize = spx(13))
+                    Text("Zurück schließt dieses Fenster", color = Muted, fontSize = spx(15))
                 }
             }
         }
@@ -241,17 +289,17 @@ private fun ViewButton() {
 @Composable
 private fun ChoiceChip(label: String, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
     var f by remember { mutableStateOf(false) }
-    val shape = RoundedCornerShape(50)
+    val shape = RoundedCornerShape(DS.RadiusField)   // B-132: chips are rectangles
     Row(
-        modifier.height(dpx(42)).clip(shape)
-            .background(if (f) DS.FocusFill else if (selected) Accent1.copy(alpha = .22f) else Color(0x1AFFFFFF))
-            .border(1.dp, if (f) DS.FocusFill else if (selected) Accent1 else Color.Transparent, shape)
+        modifier.height(touchHeight(dpx(42))).clip(shape)   // T-224a
+            .background(if (f) DS.FocusFill else if (selected) AccentMark.copy(alpha = .22f) else DS.Overlay1)
+            .border(1.dp, if (f) DS.FocusFill else if (selected) AccentMark else Color.Transparent, shape)
             .onFocusChanged { f = it.isFocused }
             .clickable(onClick = onClick)
             .padding(horizontal = dpx(16)),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(dpx(8))
     ) {
-        if (selected) AppIcon(AIcon.Check, if (f) DS.FocusInk else Accent1, size = dpx(16))
+        if (selected) AppIcon(AIcon.Check, if (f) DS.FocusInk else AccentMark, size = dpx(16))
         Text(label, color = if (f) DS.FocusInk else Color.White, fontSize = spx(15), fontWeight = FontWeight.SemiBold, maxLines = 1)
     }
 }
@@ -268,7 +316,7 @@ private fun BellButton(onReminder: (Reminder) -> Unit, onNewEpisode: (String) ->
     Box {
         RoundHeaderButton(AIcon.Bell, onClick = { open = true }) {
             // Dot: red for new episodes or an app update, otherwise in the design color once reminders are set
-            if (list.isNotEmpty() || news.isNotEmpty() || upd != null) Box(Modifier.padding(start = dpx(22), bottom = dpx(22)).size(dpx(9)).clip(CircleShape).background(if (news.isNotEmpty() || upd != null) Color(0xFFFF5A5F) else Accent1))
+            if (list.isNotEmpty() || news.isNotEmpty() || upd != null) Box(Modifier.padding(start = dpx(22), bottom = dpx(22)).size(dpx(9)).clip(CircleShape).background(if (news.isNotEmpty() || upd != null) DS.Error else Accent1))
         }
         if (open) {
             if (list.isEmpty() && news.isEmpty() && upd == null) OptionPopup(listOf("Keine Benachrichtigungen"), -1, { open = false }, listOf(AIcon.BellOff)) { open = false }
@@ -284,10 +332,10 @@ private fun BellButton(onReminder: (Reminder) -> Unit, onNewEpisode: (String) ->
                         scope.launch {
                             AppUpdate.downloadAndInstall(ctx, upd) { st ->
                                 upStatus = st
-                                if (!st.startsWith("Lade")) android.widget.Toast.makeText(ctx, Lang.tr(st), android.widget.Toast.LENGTH_LONG).show()
+                                if (!st.startsWith("Lade")) AppToast.show(ctx, Lang.tr(st), true)
                             }
                         }
-                        android.widget.Toast.makeText(ctx, Lang.tr("Update wird geladen …"), android.widget.Toast.LENGTH_SHORT).show()
+                        AppToast.show(ctx, Lang.tr("Update wird geladen …"))
                         return@OptionPopup
                     }
                     val i = i0 - up.size
@@ -296,6 +344,15 @@ private fun BellButton(onReminder: (Reminder) -> Unit, onNewEpisode: (String) ->
             }
         }
     }
+}
+
+/** T-171 (#232): reloads the active playlist (live channels, guide data, movies, series) from the home screen; the loading overlay shows the progress. */
+@Composable
+private fun ReloadButton() {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    RoundHeaderButton(AIcon.Refresh, onClick = {
+        if (PlaylistStore.reloadActiveAsync(ctx)) AppToast.show(ctx, Lang.tr("Aktive Playlist neu laden"))
+    })
 }
 
 /** Clock next to the profile (setting "Show clock", default on). Follows the time zone and time format from the settings. */
@@ -315,7 +372,7 @@ private fun ClockPill() {
     dfmt.timeZone = General.zone()
     Column(horizontalAlignment = Alignment.End) {
         Text(fmt.format(java.util.Date(now)), color = Color.White, fontSize = spx(20), fontWeight = FontWeight.SemiBold, maxLines = 1, raw = true)
-        Text(dfmt.format(java.util.Date(now)), color = Tok.TextLow, fontSize = spx(12), maxLines = 1, raw = true)
+        Text(dfmt.format(java.util.Date(now)), color = Tok.TextLow, fontSize = spx(15), maxLines = 1, raw = true)
     }
 }
 
@@ -324,41 +381,19 @@ private fun ClockPill() {
  * A playlist that is not shown is activated and loaded (as in Live TV).
  */
 @Composable
-private fun AreaPlaylistPill(tab: Int) {
-    val ctx = androidx.compose.ui.platform.LocalContext.current
-    val scope = androidx.compose.runtime.rememberCoroutineScope()
-    val pls = PlaylistStore.lists.toList()
-    val multiView = PlaylistStore.sourceNames.size > 1
-    val k = if (multiView) AreaSource.get(tab) else -1
-    val opts = (if (multiView) listOf(Lang.tr("Alle Playlists")) else emptyList()) + pls.map { it.name }
-    val off = if (multiView) 1 else 0
-    val cur = if (multiView && k < 0) 0 else {
-        val si = if (multiView) k else 0
-        (pls.indices.firstOrNull { PlaylistStore.shownIndex(it) == si } ?: PlaylistStore.active) + off
-    }
-    DropdownPill("Playlist", opts.getOrElse(cur) { "" }, opts, cur, active = multiView && k >= 0, icon = FIcon.Grid) { pick ->
-        if (multiView && pick == 0) AreaSource.set(tab, -1)
-        else {
-            val pi = pick - off
-            val si = PlaylistStore.shownIndex(pi)
-            if (si >= 0) { if (multiView) AreaSource.set(tab, si) }
-            else { AreaSource.set(tab, -1); scope.launch { PlaylistStore.switchTo(ctx, pi) } }
-        }
-    }
-}
+private fun AreaPlaylistPill(tab: Int) = SectionPlaylistPill(tab)
 
 /** Switch playlist (only with several playlists): applies to movies, series, Live TV and the home screen. */
 @Composable
 private fun PlaylistSwitchButton() {
     val ctx = androidx.compose.ui.platform.LocalContext.current
-    val scope = androidx.compose.runtime.rememberCoroutineScope()
     var open by remember { mutableStateOf(false) }
     val pls = PlaylistStore.lists.toList()
     Box {
         TextHeaderButton("Playlist", onClick = { open = true })
-        if (open) OptionPopup(pls.map { it.name }, PlaylistStore.active, { open = false }) { i ->
+        if (open) OptionPopup(pls.map { it.name }, PlaylistStore.active, { open = false }, closeOnSide = true) { i ->
             open = false
-            if (i != PlaylistStore.active) scope.launch { PlaylistStore.switchTo(ctx, i) }
+            if (i != PlaylistStore.active) PlaylistStore.switchAsync(ctx, i)
         }
     }
 }

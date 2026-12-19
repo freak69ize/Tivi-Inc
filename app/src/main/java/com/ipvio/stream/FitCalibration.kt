@@ -30,7 +30,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import kotlinx.coroutines.delay
 
 /**
  * Screen edge calibration (like the "Fit to your screen" step on game consoles): a frame is drawn at the current margin.
@@ -41,7 +40,7 @@ import kotlinx.coroutines.delay
 fun FitCalibration(onDone: () -> Unit) {
     val ctx = LocalContext.current
     val fr = remember { FocusRequester() }
-    LaunchedEffect(Unit) { delay(150); runCatching { fr.requestFocus() } }
+    LaunchedEffect(Unit) { focusSoon(FocusSwapLogic.waitMs(150)) { runCatching { fr.requestFocus() }.getOrDefault(false) } }   // T-230 (C2): as soon as it can take the focus
     Dialog(onDismissRequest = onDone, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         Box(
             Modifier.fillMaxSize().background(Color.Black).focusRequester(fr).focusable()
@@ -62,14 +61,29 @@ fun FitCalibration(onDone: () -> Unit) {
                 val dx = size.width * General.fitX / 100f
                 val dy = size.height * General.fitY / 100f
                 // Outer edge of the picture (what the TV might cut off)
-                drawRect(Color(0xFFFF4D4D), Offset.Zero, size, style = Stroke(2.dp.toPx()))
+                // T-128 (DESIGN.md 4.6): corners only. Outer edge of the picture: four red corner marks
+                val arm = 48.dp.toPx()
+                val thin = 2.dp.toPx()
+                for ((sx, sy) in listOf(0f to 0f, 1f to 0f, 0f to 1f, 1f to 1f)) {
+                    val x = size.width * sx; val y = size.height * sy
+                    val dirX = if (sx == 0f) 1f else -1f; val dirY = if (sy == 0f) 1f else -1f
+                    drawLine(DS.Error, Offset(x, y + dirY * thin / 2), Offset(x + dirX * arm, y + dirY * thin / 2), thin)
+                    drawLine(DS.Error, Offset(x + dirX * thin / 2, y), Offset(x + dirX * thin / 2, y + dirY * arm), thin)
+                }
                 // Safe frame at the current margin
                 val tl = Offset(dx + 3.dp.toPx(), dy + 3.dp.toPx())
                 val sz = Size(size.width - 2 * dx - 6.dp.toPx(), size.height - 2 * dy - 6.dp.toPx())
-                drawRect(Color.White, tl, sz, style = Stroke(6.dp.toPx()))
+                // Safe frame at the current margin: white corner marks instead of the full frame
+                val wArm = 72.dp.toPx()
+                val wThick = 6.dp.toPx()
+                val right = tl.x + sz.width; val bottom = tl.y + sz.height
+                for ((cx, cy, dx2, dy2) in listOf(listOf(tl.x, tl.y, 1f, 1f), listOf(right, tl.y, -1f, 1f), listOf(tl.x, bottom, 1f, -1f), listOf(right, bottom, -1f, -1f))) {
+                    drawLine(Color.White, Offset(cx - dx2 * wThick / 2, cy), Offset(cx + dx2 * wArm, cy), wThick)
+                    drawLine(Color.White, Offset(cx, cy - dy2 * wThick / 2), Offset(cx, cy + dy2 * wArm), wThick)
+                }
                 val c = 40.dp.toPx()
                 for ((cx, cy) in listOf(tl.x to tl.y, tl.x + sz.width to tl.y, tl.x to tl.y + sz.height, tl.x + sz.width to tl.y + sz.height)) {
-                    drawCircle(Color(0xFF4ADE80), c / 3, Offset(cx, cy))
+                    drawCircle(DS.Success, c / 3, Offset(cx, cy))
                 }
             }
             Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -77,9 +91,9 @@ fun FitCalibration(onDone: () -> Unit) {
                 Text(
                     "Du siehst einen weißen Rahmen mit vier grünen Punkten. Wenn eine Ecke fehlt, schneidet dein Fernseher den Rand ab. " +
                         "Rechts/Links ändert den Rand seitlich, Hoch/Runter oben und unten, bis alle vier Ecken sichtbar sind. OK speichert.",
-                    color = Color(0xFFD0D0D6), fontSize = 18.sp, textAlign = TextAlign.Center, modifier = Modifier.background(Color(0xCC000000))
+                    color = Tok.TextMid, fontSize = 18.sp, textAlign = TextAlign.Center, modifier = Modifier.background(Color.Black.copy(alpha = 0.8f))
                 )
-                Text(raw = true, text = Lang.tr("Seitlich") + ": " + General.fitX + " %    " + Lang.tr("Oben/unten") + ": " + General.fitY + " %", color = Color(0xFF4ADE80), fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                Text(raw = true, text = Lang.tr("Seitlich") + ": " + General.fitX + " %    " + Lang.tr("Oben/unten") + ": " + General.fitY + " %", color = DS.Success, fontSize = 22.sp, fontWeight = FontWeight.Bold)
             }
         }
     }

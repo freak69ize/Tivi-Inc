@@ -50,16 +50,19 @@ object DesignPreview {
     var scale by mutableStateOf<Int?>(null)
     var font by mutableStateOf<Int?>(null)
     var textScale by mutableStateOf<Int?>(null)
+    /** T-212b: menu position of a highlighted style (`SidebarPrefs.LEFT`, `RIGHT`, `TOP`); null = current setting. */
+    var menuPos by mutableStateOf<Int?>(null)
     /** Name of the highlighted choice ("Ocean"), for the heading. */
     var label by mutableStateOf<String?>(null)
 
-    fun clear() { accent = null; bg = null; custom = null; custom2 = null; motion = null; scale = null; font = null; textScale = null; label = null }
+    fun clear() { accent = null; bg = null; custom = null; custom2 = null; motion = null; scale = null; font = null; textScale = null; menuPos = null; label = null }
 }
 
 @Composable
 fun DesignPreviewPanel(modifier: Modifier) {
     val probe = DesignPreview.accent != null || DesignPreview.bg != null || DesignPreview.custom != null || DesignPreview.custom2 != null ||
-        DesignPreview.motion != null || DesignPreview.scale != null || DesignPreview.font != null || DesignPreview.textScale != null
+        DesignPreview.motion != null || DesignPreview.scale != null || DesignPreview.font != null || DesignPreview.textScale != null ||
+        DesignPreview.menuPos != null
     val cfg = androidx.compose.ui.platform.LocalConfiguration.current
     // Sizes relative to the current setting (the app is already scaled with it)
     val uiRel = ThemeMath.uiFactor(DesignPreview.scale ?: Look.uiScale, cfg.screenWidthDp) / ThemeMath.uiFactor(Look.uiScale, cfg.screenWidthDp)
@@ -76,10 +79,10 @@ fun DesignPreviewPanel(modifier: Modifier) {
         DesignPreview.custom2 ?: Look.custom2,
         DesignPreview.bg ?: Look.bgIdx
     )
-    val outer = RoundedCornerShape(DS.RadiusL)
+    val outer = RoundedCornerShape(DS.RadiusPanel)
     Column(
-        modifier.width(DesignPreview.WIDTH).clip(outer).background(Color(0xF2101218))
-            .border(1.dp, if (probe) p.high else DS.Overlay3, outer).padding(14.dp),
+        modifier.width(DesignPreview.WIDTH).clip(outer).background(Tok.GlassStrong)
+            .border(DS.Line, if (probe) p.high else DS.Overlay3, outer).padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -87,48 +90,61 @@ fun DesignPreviewPanel(modifier: Modifier) {
             Text(if (probe) "Vorschau" else "Aktuelles Design", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
             DesignPreview.label?.takeIf { probe }?.let { Text(it, color = p.high, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1) }
         }
-        // Small screen in the chosen design
-        val screen = RoundedCornerShape(DS.RadiusM)
-        Row(Modifier.fillMaxWidth().height(196.dp).clip(screen).background(p.bg)) {
-            // Sidebar
-            Column(
-                Modifier.width(34.dp).fillMaxHeight().background(lerp(p.bg, Color.Black, 0.25f)).padding(vertical = 12.dp),
-                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                Box(Modifier.size(20.dp).clip(RoundedCornerShape(6.dp)).background(p.surf2), contentAlignment = Alignment.Center) {
-                    AppIcon(AIcon.Play, p.high, size = 11.dp)
-                }
-                repeat(3) { Box(Modifier.size(8.dp).clip(CircleShape).background(Color(0x55FFFFFF))) }
+        // Small screen in the chosen design; the menu sits where the (highlighted) setting puts it (T-212b)
+        val screen = RoundedCornerShape(DS.RadiusCard)
+        val menuPos = DesignPreview.menuPos ?: SidebarPrefs.pos
+        val menuBg = lerp(p.bg, Color.Black, 0.25f)
+        val logo: @Composable () -> Unit = {
+            Box(Modifier.size(20.dp).clip(RoundedCornerShape(DS.RadiusCard)).background(p.surf2), contentAlignment = Alignment.Center) {
+                AppIcon(AIcon.Play, p.high, size = 11.dp)
             }
-            Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("Neu", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                    Box(Modifier.clip(RoundedCornerShape(50)).background(p.fill).padding(horizontal = 8.dp, vertical = 2.dp)) {
-                        Text("4K", color = p.onFill, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                    }
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    // highlighted card (frame in color 2) and two normal ones
-                    val card = RoundedCornerShape(8.dp)
-                    Box(Modifier.width(66.dp * uiRel).height(92.dp * uiRel).graphicsLayer { scaleX = pv; scaleY = pv }.clip(card).background(Brush.verticalGradient(listOf(p.surf2, p.surf))).border(2.dp, p.high, card)) {
-                        Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(4.dp).background(Color(0x55FFFFFF))) {
-                            Box(Modifier.fillMaxWidth(0.6f).fillMaxHeight().background(p.high))
+        }
+        val dot: @Composable () -> Unit = { Box(Modifier.size(8.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.33f))) }
+        val sideMenu: @Composable () -> Unit = {
+            Column(
+                Modifier.width(34.dp).fillMaxHeight().background(menuBg).padding(vertical = 12.dp),
+                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) { logo(); repeat(3) { dot() } }
+        }
+        Column(Modifier.fillMaxWidth().height(196.dp).clip(screen).background(p.bg)) {
+            if (menuPos == SidebarPrefs.TOP) Row(
+                Modifier.fillMaxWidth().height(30.dp).background(menuBg).padding(horizontal = 10.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) { logo(); repeat(3) { dot() } }
+            Row(Modifier.fillMaxWidth().weight(1f)) {
+                if (menuPos == SidebarPrefs.LEFT) sideMenu()
+                Column(Modifier.weight(1f).padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text("Neu", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                        // T-117: outline badge like in the app (DESIGN.md 4.2), the accent shows as text and line
+                        Box(Modifier.clip(RoundedCornerShape(DS.RadiusBadge)).border(DS.Line, p.high.copy(alpha = 0.6f), RoundedCornerShape(DS.RadiusBadge)).padding(horizontal = 8.dp, vertical = 2.dp)) {
+                            Text("4K", color = p.high, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                         }
                     }
-                    repeat(2) { Box(Modifier.width(60.dp * uiRel).height(84.dp * uiRel).clip(card).background(p.surf2)) }
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Row(
-                        Modifier.clip(RoundedCornerShape(50)).background(p.fill).padding(horizontal = 10.dp, vertical = 5.dp),
-                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        AppIcon(AIcon.Play, p.onFill, size = 11.dp)
-                        Text("Abspielen", color = p.onFill, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        // highlighted card (T-117: white frame like in the app, accent only in the progress line) and two normal ones
+                        val card = RoundedCornerShape(DS.RadiusCard)
+                        Box(Modifier.width(66.dp * uiRel).height(92.dp * uiRel).graphicsLayer { scaleX = pv; scaleY = pv }.clip(card).background(Brush.verticalGradient(listOf(p.surf2, p.surf))).border(DS.PictureFocusBorder, DS.FocusFill, card)) {
+                            Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(DS.ProgressHeight)) {
+                                Box(Modifier.fillMaxWidth(0.6f).fillMaxHeight().background(p.high))
+                            }
+                        }
+                        repeat(2) { Box(Modifier.width(60.dp * uiRel).height(84.dp * uiRel).clip(card).background(p.surf2)) }
                     }
-                    Box(Modifier.clip(RoundedCornerShape(50)).background(p.surf).border(1.dp, Color(0x33FFFFFF), RoundedCornerShape(50)).padding(horizontal = 10.dp, vertical = 5.dp)) {
-                        Text("Meine Liste", color = Color.White, fontSize = 13.sp, maxLines = 1)
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Row(
+                            Modifier.clip(RoundedCornerShape(DS.RadiusField)).background(DS.Overlay3).border(DS.Line, DS.GlassLine, RoundedCornerShape(DS.RadiusField)).padding(horizontal = 10.dp, vertical = 5.dp),
+                            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            AppIcon(AIcon.Play, p.high, size = 11.dp)
+                            Text("Abspielen", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                        }
+                        Box(Modifier.clip(RoundedCornerShape(DS.RadiusField)).background(DS.Overlay3).border(DS.Line, DS.GlassLine, RoundedCornerShape(DS.RadiusField)).padding(horizontal = 10.dp, vertical = 5.dp)) {
+                            Text("Meine Liste", color = Color.White, fontSize = 15.sp, maxLines = 1)
+                        }
                     }
                 }
+                if (menuPos == SidebarPrefs.RIGHT) sideMenu()
             }
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -136,14 +152,14 @@ fun DesignPreviewPanel(modifier: Modifier) {
             Spacer(Modifier.width(2.dp))
             Box(Modifier.size(16.dp).clip(CircleShape).background(p.fill))
             Box(Modifier.size(16.dp).clip(CircleShape).background(p.high))
-            Box(Modifier.size(16.dp).clip(CircleShape).background(p.surf2).border(1.dp, Color(0x33FFFFFF), CircleShape))
+            Box(Modifier.size(16.dp).clip(CircleShape).background(p.surf2).border(DS.Line, DS.Overlay3, CircleShape))
         }
         // Font: type and size of the choice
         Text(raw = true, text = "Aa  " + Lang.tr("Beispieltext") + " 123", color = Color.White, fontSize = 18.sp * txtRel * uiRel,
             fontWeight = FontWeight.SemiBold, fontFamily = fam, maxLines = 1)
         Text(
             if (probe) "Nur Vorschau – OK übernimmt das Design." else "Markiere eine Einstellung, um sie hier zu sehen.",
-            color = Muted, fontSize = 13.sp
+            color = Muted, fontSize = 15.sp
         )
     }
 }

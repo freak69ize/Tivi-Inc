@@ -100,6 +100,19 @@ object ThemeMath {
     /** Dark text for very light accent colors (e.g. neon green): company color navy. */
     const val INK = 0x0B0F19
 
+    /** T-215: smallest contrast of an accent mark (icon, line, stripe, selected border) against the page (WCAG 1.4.11). */
+    const val MARK_MIN = 3.0
+
+    /**
+     * T-215: colour for accent marks on the page background [bg]: colour 1 ([fill]) while it reaches [MARK_MIN], otherwise
+     * whichever of colour 1 and colour 2 ([high]) stands out more. Fills behind text keep colour 1 (see [onAccent]).
+     */
+    fun markRgb(fill: Int, high: Int, bg: Int): Int {
+        val cf = contrast(fill, bg)
+        if (cf >= MARK_MIN) return fill
+        return if (contrast(high, bg) > cf) high else fill
+    }
+
     /**
      * Text color on an accent surface: white as long as it is well readable (contrast >= 4), otherwise the better readable
      * of white and dark navy. So even very light colors like #39FF13 remain usable as a surface.
@@ -120,11 +133,41 @@ object ThemeMath {
 
     fun hexOf(rgb: Int): String = "#" + String.format("%06X", rgb and 0xFFFFFF)
 
-    /** Scaling on focusing depending on the animation level (0 = off, 1 = subtle, 2 = normal). */
-    fun focusScale(target: Float, motion: Int): Float = when (motion) {
-        0 -> 1f
-        1 -> 1f + (target - 1f) * 0.4f
-        else -> target
+    /** T-069d: fade-in of a new screen in ms by animation level (0 = off, 1 = subtle, 2 = normal). Before: 220 and 380 ms. */
+    fun screenEnterMs(motion: Int): Int = when (motion) { 0 -> 0; 1 -> 110; else -> 160 }
+
+    /** T-093: opacity of a new screen in its first frame (before: 0, the screen was invisible until the fade had run). */
+    const val SCREEN_ENTER_FROM = 0.7f
+
+    /** T-093: share (1 … 0) of the small downward offset of a new screen at fade value [a] ([SCREEN_ENTER_FROM] … 1). */
+    fun screenEnterShift(a: Float): Float = ((1f - a) / (1f - SCREEN_ENTER_FROM)).coerceIn(0f, 1f)
+
+    /** T-069d: soft scrolling to the focused element in ms, for every animation level as before. Before: 280 ms. */
+    const val SCROLL_MS = 200
+
+    /** T-070: the same scrolling with "Weak device": short, so a slow device does not animate while the next key arrives. */
+    fun scrollMs(weak: Boolean): Int = if (weak) 120 else SCROLL_MS
+
+    /** T-069d: scrolling that keeps the focused row at its height, in ms ("Off": at once). Before: 380 ms. */
+    fun pivotScrollMs(motion: Int): Int = if (motion == 0) 1 else 260
+
+    /** T-113 (docs/DESIGN.md section 3): the largest focus scale anywhere in the app. Before: up to 1.18 per element. */
+    const val FOCUS_SCALE_MAX = 1.04f
+
+    /** T-113: duration of the focus scale and focus colour change in ms (ease out, no overshoot). */
+    const val FOCUS_MS = 160
+
+    /**
+     * Scaling on focusing depending on the animation level (0 = off, 1 = subtle, 2 = normal).
+     * T-113: the target of every element is capped at [FOCUS_SCALE_MAX], so the whole app grows by the same small step.
+     */
+    fun focusScale(target: Float, motion: Int): Float {
+        val t = target.coerceAtMost(FOCUS_SCALE_MAX)
+        return when (motion) {
+            0 -> 1f
+            1 -> 1f + (t - 1f) * 0.4f
+            else -> t
+        }
     }
 
     /**

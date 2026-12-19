@@ -50,6 +50,28 @@ internal fun DriveSection(ctx: Context) {
     if (!DriveSync.connected) {
         DriveConnect(ctx) { status = it }
     } else {
+        // Live sync: favorites and history follow this device without a button, only when switched on here
+        var liveOn by remember { mutableStateOf(LiveSync.isOn(ctx)) }
+        var liveFav by remember { mutableStateOf(LiveSync.favoritesOn(ctx)) }
+        var liveHist by remember { mutableStateOf(LiveSync.historyOn(ctx)) }
+        // English for now (not yet in the translation dictionaries)
+        ToggleRow(
+            "Live sync",
+            "Syncs favorites and history with your other devices automatically whenever something changes. Switch it on separately on each device.",
+            liveOn
+        ) { liveOn = it; LiveSync.setSwitches(ctx, it, liveFav, liveHist) }
+        if (liveOn) {
+            ToggleRow("Favorites and lists", null, liveFav) { liveFav = it; LiveSync.setSwitches(ctx, liveOn, it, liveHist) }
+            ToggleRow("History and continue watching", null, liveHist) { liveHist = it; LiveSync.setSwitches(ctx, liveOn, liveFav, it) }
+            val at = LiveSync.lastOk
+            Text(
+                if (at > 0) "Last synced: " + dayLabel(at / 1000) + " " + hhmm(at / 1000)
+                else "Not synced yet.",
+                color = Muted, fontSize = 15.sp
+            )
+            if (LiveSync.lastError.isNotEmpty()) Text("Live sync error: " + LiveSync.lastError, color = Muted, fontSize = 15.sp)
+        }
+
         var pass by remember { mutableStateOf(DriveSync.passphrase(ctx).orEmpty()) }
         var withPl by remember { mutableStateOf(pass.isNotEmpty()) }
         var remotes by remember { mutableStateOf<List<DriveSync.Remote>?>(null) }
@@ -94,6 +116,18 @@ internal fun DriveSection(ctx: Context) {
                 }
             }
         }
+        // #279: the daily backup in the background (off by default)
+        var autoOn by remember { mutableStateOf(DriveSync.autoBackup(ctx)) }
+        ToggleRow(
+            "Täglich automatisch sichern",
+            "Sichert einmal am Tag im Hintergrund in Google Drive, nur im WLAN oder LAN, nicht im Mobilfunk. Mit Sync-Passwort werden auch Playlists mitgesichert. Das Sync-Passwort wird dafür auf diesem Gerät gespeichert.",
+            autoOn
+        ) {
+            autoOn = it
+            DriveSync.setAutoBackup(ctx, it)
+            DriveAutoBackup.apply(ctx)
+        }
+        if (autoOn && DriveSync.autoError(ctx).isNotEmpty()) Text("Last automatic backup failed: " + DriveSync.autoError(ctx), color = Muted, fontSize = 15.sp)
         remotes?.takeIf { it.isNotEmpty() }?.let { list ->
             DriveRestore(ctx, list, pass) { status = it }
         }
@@ -105,19 +139,6 @@ internal fun DriveSection(ctx: Context) {
         }
     }
     StatusLine(status)
-}
-
-/**
- * Message under the buttons. The settings page only scrolls to the focused button, so a text below it would stay
- * outside the screen on TV ("nothing happens"): every new message scrolls itself into view.
- */
-@OptIn(ExperimentalFoundationApi::class)
-@Composable
-private fun StatusLine(text: String) {
-    if (text.isBlank()) return
-    val req = remember { BringIntoViewRequester() }
-    LaunchedEffect(text) { runCatching { req.bringIntoView() } }
-    Text(text, color = Accent2, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.bringIntoViewRequester(req))
 }
 
 /** Sign-in: code and QR code for google.com/device; waits in the background until the user agreed on the phone. */
@@ -158,14 +179,14 @@ private fun DriveConnect(ctx: Context, onStatus: (String) -> Unit) {
             runCatching { req.bringIntoView() }
         }
         Column(
-            Modifier.bringIntoViewRequester(req).clip(RoundedCornerShape(DS.RadiusM)).background(Color(0x14FFFFFF)).padding(16.dp),
+            Modifier.bringIntoViewRequester(req).clip(RoundedCornerShape(DS.RadiusCard)).background(DS.Overlay1).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Text("Am Handy öffnen und den Code eingeben:", color = Muted, fontSize = 15.sp)
             Text(c.url.removePrefix("https://"), color = Accent2, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, raw = true)
             QrWithLabel(c.url)
             Text(c.user, color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.ExtraBold, raw = true)
-            Text("Warte auf die Bestätigung am Handy …", color = Muted, fontSize = 14.sp)
+            Text("Warte auf die Bestätigung am Handy …", color = Muted, fontSize = 15.sp)
             PillButton("Abbrechen", Modifier.focusRequester(cancelFocus)) { job?.cancel(); code = null; onStatus("") }
         }
     }
@@ -173,7 +194,7 @@ private fun DriveConnect(ctx: Context, onStatus: (String) -> Unit) {
 
 /** Pick a backup, see its content, choose the categories and restore (with safety copy, see [Backup.restoreText]). */
 @Composable
-private fun DriveRestore(ctx: Context, list: List<DriveSync.Remote>, pass: String, onStatus: (String) -> Unit) {
+internal fun DriveRestore(ctx: Context, list: List<DriveSync.Remote>, pass: String, onStatus: (String) -> Unit) {
     val scope = rememberCoroutineScope()
     var picked by remember { mutableStateOf<DriveSync.Remote?>(null) }
     var text by remember { mutableStateOf<String?>(null) }
@@ -216,19 +237,19 @@ private fun DriveRestore(ctx: Context, list: List<DriveSync.Remote>, pass: Strin
     val su = sum ?: return
     val t = text ?: return
     Column(
-        Modifier.clip(RoundedCornerShape(DS.RadiusM)).background(Color(0x14FFFFFF)).padding(16.dp),
+        Modifier.clip(RoundedCornerShape(DS.RadiusCard)).background(DS.Overlay1).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         Text("Inhalt der Sicherung", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-        if (su.appVersion != null) Text("App-Version " + su.appVersion, color = Muted, fontSize = 14.sp)
-        Text("Profile: " + su.profiles, color = Muted, fontSize = 14.sp)
-        Text("Favoriten: " + su.favorites, color = Muted, fontSize = 14.sp)
+        if (su.appVersion != null) Text("App-Version " + su.appVersion, color = Muted, fontSize = 15.sp)
+        Text("Profile: " + su.profiles, color = Muted, fontSize = 15.sp)
+        Text("Favoriten: " + su.favorites, color = Muted, fontSize = 15.sp)
         Text(
             when {
                 su.hasSecure -> "Enthält Playlists und API-Schlüssel (verschlüsselt)."
                 su.hasPlainPlaylists -> "Enthält Playlists."
                 else -> "Ohne Playlists."
-            }, color = Muted, fontSize = 14.sp
+            }, color = Muted, fontSize = 15.sp
         )
         if (SyncLogic.Category.FAVORITES in su.categories)
             ToggleRow("Favoriten und Listen", null, fav) { fav = it }
@@ -289,7 +310,7 @@ internal fun UndoRestoreRow(ctx: Context) {
     StatusLine(status)
 }
 
-private fun driveError(e: Throwable): String {
+internal fun driveError(e: Throwable): String {
     val d = e as? DriveSync.DriveException ?: return "Unbekannter Fehler: " + e.javaClass.simpleName
     return when (d.reason) {
         DriveSync.Reason.NOT_CONNECTED -> "Nicht mit Google verbunden. Bitte neu verbinden."

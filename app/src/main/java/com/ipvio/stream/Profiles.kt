@@ -49,11 +49,11 @@ object Profiles {
     const val MAX = 5
     const val META = "ipvio_profiles"
 
-    /** Files that are separate per profile. */
+    /** Files that are separate per profile (cleared when a profile is deleted). T-275c: `ipvio_discover` (Discover settings and profile). */
     private val SCOPED = listOf(
         "ipvio_settings", "ipvio_lib", "ipvio_quality", "ipvio_hist", "ipvio_watch", "ipvio_catfavs",
         "ipvio_variants", "ipvio_guide", "ipvio_browse", "ipvio_cat", "ipvio_general", "ipvio_lang",
-        "ipvio_chlists", "ipvio_tracks", "ipvio_eprog"
+        "ipvio_chlists", "ipvio_tracks", "ipvio_eprog", DiscoverPrefsLogic.FILE
     )
 
     val list = mutableStateListOf<Profile>()
@@ -89,9 +89,16 @@ object Profiles {
 
     fun scopedName(name: String, id: Int) = if (id == 0) name else name + "_p" + id
 
-    /** Settings files that are read before or with the first frame (see MainActivity.onCreate and AppContent). */
-    private val START_SCOPED = listOf("ipvio_settings", "ipvio_general", "ipvio_lib", "ipvio_quality", "ipvio_hist", "ipvio_watch", "ipvio_chlists")
-    private val START_PLAIN = listOf("ipvio_general", "ipvio_keys", "ipvio_playback", "ipvio_dead")
+    /**
+     * Settings files that are read before or with the first frame (see MainActivity.onCreate and AppContent).
+     * T-069: the second line of each list adds the other files read on that path (boomer mode, sidebar, home layout,
+     * private categories, A/V sync, sound levelling, language filter, category favorites, episode progress, category order; TLS hosts, DNS, Live TV,
+     * phone layout, playlists, reminders, Drive). Opening them only starts the read earlier; names and contents stay as they are.
+     */
+    private val START_SCOPED = listOf("ipvio_settings", "ipvio_general", "ipvio_lib", "ipvio_quality", "ipvio_hist", "ipvio_watch", "ipvio_chlists",
+        "ipvio_boomer", "ipvio_side", "ipvio_homelayout", "ipvio_boomerlayout", "ipvio_privatecats", "ipvio_sync", "ipvio_audio", "ipvio_lang", "ipvio_catfavs", "ipvio_eprog", "ipvio_catorder")
+    private val START_PLAIN = listOf("ipvio_general", "ipvio_keys", "ipvio_playback", "ipvio_dead",
+        "ipvio_tls", "ipvio_dns", "ipvio_livetv", "ipvio_mobile", "ipvio", "ipvio_reminders", "ipvio_drive")
 
     /**
      * Opens the settings files of the start-up path. Android begins to read each file on its own background thread as soon
@@ -146,6 +153,8 @@ object Profiles {
         if (id == 0 || id == active) return false
         if (!list.removeAll { it.id == id }) return false
         SCOPED.forEach { c.applicationContext.getSharedPreferences(scopedName(it, id), Context.MODE_PRIVATE).edit().clear().commit() }
+        // T-285c: the id is given to the next new profile; its home snapshot must not show this profile's rows
+        runCatching { PlaylistStore.deleteProfileHomeFiles(c.applicationContext, id) }
         save(c)
         return true
     }
@@ -196,23 +205,42 @@ class RestartActivity : Activity() {
 fun ProfilePicker(onPick: (Int) -> Unit) {
     val ctx = LocalContext.current
     // Last active profile locked (parental control with PIN)? Then another profile can only be left with the PIN.
+    // a profile with a PIN also opens only with its PIN (before, any other profile could open it). [needs] = the
+    // profiles whose PIN is still to be entered, in order (ParentalLogic.pinsToSwitch).
     var pending by remember { mutableStateOf<Int?>(null) }
+    var needs by remember { mutableStateOf<List<Int>>(emptyList()) }
     var pinErr by remember { mutableStateOf<String?>(null) }
     val pid = pending
-    if (pid != null) {
+    val askFor = needs.firstOrNull()
+    if (pid != null && askFor != null) {
         Box(Modifier.fillMaxSize().background(Bg), contentAlignment = Alignment.Center) {
             Box(Modifier.width(420.dp)) {
-                PinPad(
-                    "PIN eingeben", "Das zuletzt genutzte Profil ist durch den Jugendschutz gesperrt. Zum Wechseln bitte dessen PIN eingeben.", pinErr,
-                    { if (Parental.verifyFor(ctx, Profiles.active, it)) { pending = null; pinErr = null; onPick(pid) } else pinErr = Parental.pinError() },
-                    { pending = null; pinErr = null }
-                )
+                val leaving = askFor == Profiles.active
+                val askName = Profiles.list.firstOrNull { it.id == askFor }?.let { Profiles.displayName(it) } ?: ""
+                // New pad per step: no typed digits or focus carried over from the previous PIN
+                androidx.compose.runtime.key(askFor) {
+                    PinPad(
+                        if (leaving) "PIN eingeben" else Lang.tr("Aktuelle PIN für „{0}“").replace("{0}", askName),
+                        if (leaving) "Das zuletzt genutzte Profil ist durch den Jugendschutz gesperrt. Zum Wechseln bitte dessen PIN eingeben." else Lang.tr("4 Ziffern. Ein Profil mit PIN öffnest du nur mit dieser PIN."),
+                        pinErr,
+                        {
+                            if (Parental.verifyFor(ctx, askFor, it)) {
+                                pinErr = null
+                                val rest = needs.drop(1)
+                                needs = rest
+                                if (rest.isEmpty()) { pending = null; onPick(pid) }
+                            } else pinErr = Parental.pinError()
+                        },
+                        { pending = null; needs = emptyList(); pinErr = null }
+                    )
+                }
             }
         }
         return
     }
     val pick: (Int) -> Unit = { id ->
-        if (id != Profiles.active && Parental.profileLocked(ctx, Profiles.active)) pending = id else onPick(id)
+        val steps = ParentalLogic.pinsToSwitch(Profiles.active, id, Parental.profileLocked(ctx, Profiles.active), Parental.hasPinFor(ctx, id))
+        if (steps.isEmpty()) onPick(id) else { needs = steps; pending = id }
     }
     val first = remember { FocusRequester() }
     val start = remember { Profiles.list.indexOfFirst { it.id == Profiles.active }.coerceAtLeast(0) }

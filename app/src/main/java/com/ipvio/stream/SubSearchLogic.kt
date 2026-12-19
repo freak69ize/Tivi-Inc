@@ -39,13 +39,17 @@ object SubSearchLogic {
     private val TAGS = Regex("""(?i)\[[^]]*]|\b(4k|uhd|fhd|hd|sd|1080p|720p|2160p|multi|sub|dubbed)\b""")
 
     /** Query from the player's title ("EN - Inception (2010)", "Show S01E02"). [uiLang] = app language as fallback. */
-    fun query(title: String, tmdbId: Int, season: Int, episode: Int, subLang: String, uiLang: String): Query {
+    fun query(title: String, tmdbId: Int, season: Int, episode: Int, subLang: String, uiLang: String): Query =
+        query(title, tmdbId, season, episode, langs(subLang, uiLang))
+
+    /** T-238: query with the wanted languages already chosen ([SubLangLogic.searchLangs]). */
+    fun query(title: String, tmdbId: Int, season: Int, episode: Int, wanted: List<String>): Query {
         val year = YEAR.find(title)?.value?.filter(Char::isDigit)?.toIntOrNull()
         var t = SE.replace(title, "")
         t = PREFIX.replace(t, "")
         t = YEAR.replace(t, " ")
         t = TAGS.replace(t, " ").replace(Regex("""[._]+"""), " ").replace(Regex("""\s+"""), " ").trim(' ', '-', '|', ':')
-        return Query(t, year, tmdbId, season, episode, langs(subLang, uiLang))
+        return Query(t, year, tmdbId, season, episode, wanted)
     }
 
     /** Wanted languages: subtitle setting, then app language, then English. ISO 639-1, lowercase, no duplicates. */
@@ -55,12 +59,20 @@ object SubSearchLogic {
     private fun enc(s: String) = URLEncoder.encode(s, "UTF-8")
 
     /**
+     * Languages for OpenSubtitles (issue #208). OpenSubtitles lists Portugal and Brazil as "pt-pt" and "pt-br"; "pt" probably
+     * means Portugal only (from third-party reports, **not confirmed** against the API). With [regional] "pt" asks for both;
+     * the caller falls back to the plain codes ([regional] = false) when that finds nothing. Other codes are unchanged.
+     */
+    fun osLanguages(langs: List<String>, regional: Boolean = true): String =
+        langs.flatMap { if (regional && it == "pt") listOf("pt-br", "pt-pt") else listOf(it) }.distinct().joinToString(",")
+
+    /**
      * Search address of OpenSubtitles. The parameters must be sorted alphabetically and lowercase, otherwise the
      * service answers with a redirect (and drops the key).
      */
-    fun osSearchUrl(q: Query): String {
+    fun osSearchUrl(q: Query, regional: Boolean = true): String {
         val p = sortedMapOf<String, String>()
-        p["languages"] = q.langs.joinToString(",")
+        p["languages"] = osLanguages(q.langs, regional)
         if (q.tmdbId > 0) p[if (q.isEpisode) "parent_tmdb_id" else "tmdb_id"] = q.tmdbId.toString()
         else {
             p["query"] = words(q.title).joinToString(" ")
@@ -70,6 +82,13 @@ object SubSearchLogic {
         return "$OS_API/subtitles?" + p.entries.joinToString("&") { it.key + "=" + enc(it.value) }
     }
 
+    /**
+     * SubDL language codes for the wanted ISO 639-1 [langs]. SubDL lists Portuguese twice: "PT" (Portugal) and
+     * "BR_PT" (Brazil), so "pt" asks for both. [sdLang] maps both answers back to "pt". Other codes are only uppercased.
+     */
+    fun sdLanguages(langs: List<String>): String =
+        langs.flatMap { if (it == "pt") listOf("PT", "BR_PT") else listOf(it.uppercase()) }.distinct().joinToString(",")
+
     fun sdSearchUrl(q: Query, key: String): String {
         val sb = StringBuilder(SD_API).append("?api_key=").append(enc(cleanKey(key)))
         if (q.tmdbId > 0) sb.append("&tmdb_id=").append(q.tmdbId) else {
@@ -78,7 +97,7 @@ object SubSearchLogic {
         }
         sb.append("&type=").append(if (q.isEpisode) "tv" else "movie")
         if (q.isEpisode) sb.append("&season_number=").append(q.season).append("&episode_number=").append(q.episode)
-        sb.append("&languages=").append(enc(q.langs.joinToString(",") { it.uppercase() })).append("&subs_per_page=30")
+        sb.append("&languages=").append(enc(sdLanguages(q.langs))).append("&subs_per_page=30")
         return sb.toString()
     }
 
@@ -294,6 +313,15 @@ object SubSearchLogic {
 
     /** Label in the list: "English · Release name". */
     fun label(h: Hit): String = langName(h.lang) + " · " + h.release.ifBlank { h.provider }
+
+    /** Short download count for the list tag (#223): "950", "1.2k", "34k", "1.5M"; empty when the provider gave none (0). */
+    fun downloadsShort(n: Int): String = when {
+        n <= 0 -> ""
+        n < 1000 -> n.toString()
+        n < 10_000 -> "%d.%dk".format(n / 1000, n % 1000 / 100)
+        n < 1_000_000 -> (n / 1000).toString() + "k"
+        else -> "%d.%dM".format(n / 1_000_000, n % 1_000_000 / 100_000)
+    }
 
     fun langName(code: String): String = java.util.Locale.forLanguageTag(code.take(2)).getDisplayLanguage(java.util.Locale.ENGLISH).ifBlank { code.uppercase() }
 }

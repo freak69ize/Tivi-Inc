@@ -55,7 +55,7 @@ import coil.compose.AsyncImage
 fun LiveInfoBlock(item: Item?, title: String, number: Int, epg: List<EpgEntry>, modifier: Modifier = Modifier) {
     val nowE = Epg.current(epg)
     val nextE = if (nowE != null) epg.firstOrNull { it.start >= nowE.end } else null
-    val logo = item?.logo
+    val logo = item?.let { Xmltv.logoFor(it) }
     Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(20.dp)) {
         Box(
             Modifier.size(72.dp).clip(RoundedCornerShape(DS.RadiusM)).background(Color(0x24FFFFFF)),
@@ -75,7 +75,7 @@ fun LiveInfoBlock(item: Item?, title: String, number: Int, epg: List<EpgEntry>, 
                     Text("${hhmm(nowE.start)}–${hhmm(nowE.end)}", color = Accent2, fontSize = 18.sp, fontWeight = FontWeight.Bold, style = TNUM, maxLines = 1)
                     Text(raw = true, text = nowE.title, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
-                Box(Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(50)).background(DS.Overlay3)) {
+                Box(Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(DS.RadiusPillPercent)).background(DS.Overlay3)) {
                     Box(Modifier.fillMaxWidth(frac).fillMaxHeight().background(Accent1))
                 }
                 if (nextE != null) {
@@ -100,14 +100,14 @@ fun LiveInfoBlock(item: Item?, title: String, number: Int, epg: List<EpgEntry>, 
 fun LiveBanner(item: Item?, title: String, number: Int, epg: List<EpgEntry>, modifier: Modifier = Modifier) {
     val nowE = Epg.current(epg)
     val nextE = if (nowE != null) epg.firstOrNull { it.start >= nowE.end } else null
-    val logo = item?.logo
+    val logo = item?.let { Xmltv.logoFor(it) }
     Box(modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xE6000000))))) {
         Row(
             Modifier.fillMaxWidth().padding(start = PT.MarginX, end = PT.MarginX, top = 56.dp, bottom = PT.MarginY),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(22.dp)
         ) {
             Box(
-                Modifier.size(84.dp).clip(RoundedCornerShape(DS.RadiusM)).background(Color(0x33FFFFFF)),
+                Modifier.size(84.dp).clip(RoundedCornerShape(DS.RadiusM)).background(DS.Overlay3),
                 contentAlignment = Alignment.Center
             ) {
                 if (logo != null) AsyncImage(logo, null, Modifier.fillMaxSize().padding(8.dp), contentScale = ContentScale.Fit)
@@ -116,12 +116,12 @@ fun LiveBanner(item: Item?, title: String, number: Int, epg: List<EpgEntry>, mod
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text("LIVE", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold,
-                        modifier = Modifier.clip(RoundedCornerShape(50)).background(Color(0xFFE5484D)).padding(horizontal = 12.dp, vertical = 3.dp))
+                        modifier = Modifier.clip(RoundedCornerShape(DS.RadiusPillPercent)).background(Color(0xFFE5484D)).padding(horizontal = 12.dp, vertical = 3.dp))
                     if (number > 0) Text("$number", color = Accent2, fontSize = 22.sp, fontWeight = FontWeight.Bold, style = TNUM)
                     Text(raw = true, text = title, color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                     item?.quality?.takeIf { it.isNotBlank() }?.let {
                         Text(raw = true, text = it, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold,
-                            modifier = Modifier.clip(RoundedCornerShape(6.dp)).background(Color(0x40FFFFFF)).padding(horizontal = 8.dp, vertical = 2.dp))
+                            modifier = Modifier.clip(RoundedCornerShape(DS.RadiusBadge)).background(DS.GlassLine).padding(horizontal = 8.dp, vertical = 2.dp))
                     }
                 }
                 if (nowE != null) {
@@ -130,7 +130,7 @@ fun LiveBanner(item: Item?, title: String, number: Int, epg: List<EpgEntry>, mod
                         Text(raw = true, text = nowE.title, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                         Text("${hhmm(nowE.start)}–${hhmm(nowE.end)}", color = PT.T2, fontSize = 17.sp, style = TNUM, maxLines = 1)
                     }
-                    Box(Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(50)).background(Color(0x40FFFFFF))) {
+                    Box(Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(DS.RadiusPillPercent)).background(DS.GlassLine)) {
                         Box(Modifier.fillMaxWidth(frac).fillMaxHeight().background(Accent1))
                     }
                 } else {
@@ -145,6 +145,13 @@ fun LiveBanner(item: Item?, title: String, number: Int, epg: List<EpgEntry>, mod
             }
         }
     }
+}
+
+/** T-069: channels by id and by category of the last channel list opened in the player; emptied by [ScreenCaches]. */
+internal object ChannelOverlayCache {
+    val byId = LastResults<Map<String, Item>>(max = 1)
+    val groups = LastResults<Map<String, List<Item>>>(max = 1)
+    fun clear() { byId.clear(); groups.clear() }
 }
 
 /**
@@ -162,8 +169,9 @@ fun ChannelOverlay(
     onClose: () -> Unit, onPick: (Item, List<Item>) -> Unit
 ) {
     val ctx = LocalContext.current
-    val byId = remember(liveAll) { liveAll.associateBy { it.id } }
-    val groups = remember(liveAll) { liveAll.groupBy { it.group } }
+    // T-069: built once per channel list and kept (ChannelOverlayCache): Left in the player opens the list without a pass over all channels
+    val byId = remember(liveAll) { ChannelOverlayCache.byId.get(liveAll) { liveAll.associateBy { it.id } } }
+    val groups = remember(liveAll) { ChannelOverlayCache.groups.get(liveAll) { liveAll.groupBy { it.group } } }
     // Remembered: the overlay recomposes on every focus step (focusedCh), the lists only change with their sources
     val favItems = remember(byId, Library.favs.size) { Library.favs.mapNotNull { byId[it] } }
     val favCats = remember(groups, CatFavs.list.size) { CatFavs.list.filter { it in groups } }
@@ -197,7 +205,7 @@ fun ChannelOverlay(
     Row(Modifier.fillMaxSize()) {
         if (showCats) {
             Column(
-                Modifier.fillMaxHeight().width(300.dp).background(Color(0xF50C0D16)).padding(16.dp)
+                Modifier.fillMaxHeight().width(300.dp).background(Color(0xF50C0D16)).touchSwallow().padding(16.dp)   // T-224h (V5)
                     .onPreviewKeyEvent { e ->
                         if (e.type != KeyEventType.KeyDown) false
                         else if (e.key == Key.DirectionRight) { onShowCats(false); true }
@@ -227,7 +235,7 @@ fun ChannelOverlay(
         }
         Column(
             Modifier.fillMaxHeight().width(430.dp).clip(panelShape)
-                .background(PT.PanelBg).padding(16.dp)
+                .background(PT.PanelBg).touchSwallow().padding(16.dp)   // T-224h (V5)
                 .onPreviewKeyEvent { e ->
                     if (e.type != KeyEventType.KeyDown) false
                     else if (e.key == Key.DirectionRight && !showCats && !inHeader) { onClose(); true }
@@ -243,7 +251,10 @@ fun ChannelOverlay(
                 raw = curList != null
             )
             val headerItems = listOf("ALL", FAV_CAT) + myLists.map { ChannelListLogic.key(it) } + favCats
+            val touchList = isTouch()
             LazyRow(Modifier.onFocusChanged { onInHeader(it.hasFocus) }, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                // T-224h (V7): on touch the category column is opened by this pill (a remote opens it with Left)
+                if (touchList) item { FilterPill("Kategorien", showCats, aicon = AIcon.Categories) { onShowCats(true) } }
                 itemsIndexed(headerItems) { index, name ->
                     val hl = ChannelLists.byKey(name)
                     FilterPill(
@@ -293,7 +304,7 @@ fun ChannelOverlay(
                     horizontalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
                     Box(Modifier.size(54.dp).clip(RoundedCornerShape(DS.RadiusS)).background(Color(0x24FFFFFF)), contentAlignment = Alignment.Center) {
-                        val lg = fc.logo
+                        val lg = Xmltv.logoFor(fc)
                         if (lg != null) AsyncImage(lg, null, Modifier.fillMaxSize().padding(8.dp), contentScale = ContentScale.Fit)
                         else Text(raw = true, text = fc.title.take(2).uppercase(), color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
                     }
@@ -305,7 +316,7 @@ fun ChannelOverlay(
                                 Text("${hhmm(nowE.start)}–${hhmm(nowE.end)}", color = Accent2, fontSize = 14.sp, fontWeight = FontWeight.Bold, style = TNUM)
                             }
                             Text(raw = true, text = nowE.title, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Box(Modifier.padding(top = 3.dp, bottom = 3.dp).fillMaxWidth().height(3.dp).clip(RoundedCornerShape(50)).background(DS.Overlay3)) {
+                            Box(Modifier.padding(top = 3.dp, bottom = 3.dp).fillMaxWidth().height(3.dp).clip(RoundedCornerShape(DS.RadiusPillPercent)).background(DS.Overlay3)) {
                                 Box(Modifier.fillMaxWidth(frac).fillMaxHeight().background(Accent1))
                             }
                             if (nowE.desc.isNotBlank()) {
@@ -328,13 +339,15 @@ private fun PCatRow(
     onFav: (() -> Unit)?, onFocus: () -> Unit, icon: AIcon? = null, raw: Boolean = false, onClick: () -> Unit
 ) {
     var f by remember { mutableStateOf(false) }
+    val touch = isTouch()
     val shape = RoundedCornerShape(DS.RadiusS)
     Row(
         modifier.fillMaxWidth().padding(vertical = 2.dp).clip(shape)
             .background(if (f) Color.White else if (selected) DS.Overlay2 else Color.Transparent)
             .onFocusChanged { f = it.isFocused; if (it.isFocused) onFocus() }
             .favKeys { onFav?.invoke() }
-            .clickable(onClick = onClick)
+            // T-224h (V7): a tap picks the category (on TV the focus already did); T-224m (V8): long press on touch = long OK
+            .tapOrHold(onLong = onFav) { if (touch) onFocus(); onClick() }
             .padding(horizontal = 14.dp, vertical = 12.dp),
         horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically
     ) {
@@ -369,24 +382,28 @@ private fun ChannelRow(item: Item, current: Boolean, modifier: Modifier, onFocus
     // Menu key (if present): favorite and own channel lists. Holding OK = favorite immediately (user's wish).
     var menu by remember { mutableStateOf(false) }
     if (menu) Box { ChannelMenu(item, null, null) { menu = false } }
+    // With own channel lists: choice (favorites or a list); otherwise favorite on/off immediately
+    val onLong: () -> Unit = {
+        if (ChannelLists.lists.isNotEmpty()) menu = true
+        else {
+            val on = !Library.isFav(item.id)
+            Library.toggleFav(ctx, item.id)
+            android.widget.Toast.makeText(ctx, Lang.tr(if (on) "Zu Favoriten hinzugefügt" else "Aus Favoriten entfernt"), android.widget.Toast.LENGTH_SHORT).show()
+        }
+    }
     Row(
         modifier.fillMaxWidth().padding(vertical = 3.dp).clip(shape)
             .background(if (f) Color.White else if (current) DS.Overlay2 else Color.Transparent)
             .onFocusChanged { f = it.isFocused; if (it.isFocused) onFocus() }
-            .menuKeys(onMenu = { menu = true }, onLong = {
-                // With own channel lists: choice (favorites or a list); otherwise favorite on/off immediately
-                if (ChannelLists.lists.isNotEmpty()) { menu = true; return@menuKeys }
-                val on = !Library.isFav(item.id)
-                Library.toggleFav(ctx, item.id)
-                android.widget.Toast.makeText(ctx, Lang.tr(if (on) "Zu Favoriten hinzugefügt" else "Aus Favoriten entfernt"), android.widget.Toast.LENGTH_SHORT).show()
-            })
-            .clickable(onClick = onClick)
+            .menuKeys(onMenu = { menu = true }, onLong = onLong)
+            .tapOrHold(onLong = onLong, onClick = onClick)   // T-224m (V8): long press on touch = long OK
             .padding(10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Box(Modifier.size(46.dp).clip(RoundedCornerShape(DS.RadiusXs)).background(if (f) Color(0x14000000) else DS.Overlay2), contentAlignment = Alignment.Center) {
-            if (item.logo != null) AsyncImage(item.logo, null, Modifier.fillMaxSize().padding(4.dp), contentScale = ContentScale.Fit)
+            val glogo = Xmltv.logoFor(item)   // T-153: guide logo as fallback
+            if (glogo != null) AsyncImage(glogo, null, Modifier.fillMaxSize().padding(4.dp), contentScale = ContentScale.Fit)
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(
@@ -399,7 +416,7 @@ private fun ChannelRow(item: Item, current: Boolean, modifier: Modifier, onFocus
                     "${hhmm(nowE.start)}  ${nowE.title}", color = if (f) PT.InkSoft else Accent2, fontSize = 13.sp,
                     style = TNUM, maxLines = 1, overflow = TextOverflow.Ellipsis
                 )
-                Box(Modifier.fillMaxWidth().height(3.dp).clip(RoundedCornerShape(50)).background(if (f) Color(0x26000000) else DS.Overlay3)) {
+                Box(Modifier.fillMaxWidth().height(3.dp).clip(RoundedCornerShape(DS.RadiusPillPercent)).background(if (f) Color(0x26000000) else DS.Overlay3)) {
                     Box(Modifier.fillMaxWidth(frac).fillMaxHeight().background(Accent1))
                 }
             } else Text(raw = true, text = item.group, color = if (f) PT.InkSoft else Muted, fontSize = 13.sp, maxLines = 1)
@@ -447,12 +464,12 @@ private fun RecentChannelChip(item: Item, onLabel: (String) -> Unit, onClick: ()
             .onFocusChanged { f = it.isFocused; if (it.isFocused) onLabel(item.title) }
             // W-009: long OK removes the channel from "Recently watched"
             .favKeys { removeRecent(ctx, item) }
-            .clickable(onClick = onClick)
+            .tapOrHold(onLong = { removeRecent(ctx, item) }, onClick = onClick)   // T-224m (V8): long press on touch = long OK
             .padding(horizontal = 10.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         Box(Modifier.size(30.dp), contentAlignment = Alignment.Center) {
-            val lg = item.logo
+            val lg = Xmltv.logoFor(item)
             if (lg != null) AsyncImage(lg, null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
             else Text(raw = true, text = item.title.take(2).uppercase(), color = if (f) Color.Black else Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
         }
