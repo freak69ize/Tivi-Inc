@@ -490,9 +490,9 @@ fun HomeScreen(
                 delay(60)
                 if (runCatching { ContentFocus.req.requestFocus() }.getOrDefault(false)) return@launch
             }
-            runCatching { sideFocus.requestFocus() }
+            SidebarRail.open(sideFocus)
         }
-        else runCatching { sideFocus.requestFocus() }
+        else SidebarRail.open(sideFocus)
     }
     // Movies/series: Back from the rows leads first to the tabs at the top, from there into the sidebar
     BackHandler(enabled = !inSidebar && !inHeader && isVod && all.isNotEmpty()) {
@@ -502,7 +502,7 @@ fun HomeScreen(
                 delay(60)
                 if (runCatching { HeaderFocus.firstTab.requestFocus() }.getOrDefault(false)) return@launch
             }
-            runCatching { sideFocus.requestFocus() }
+            SidebarRail.open(sideFocus)
         }
     }
     BackHandler(enabled = inSidebar && tab != 0) { onTab(0) }

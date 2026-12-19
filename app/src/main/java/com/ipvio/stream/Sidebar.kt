@@ -137,7 +137,8 @@ fun MenuIcon(id: Int, color: Color, modifier: Modifier = Modifier) {
     }
 }
 
-// Sidebar (round 14): collapsed only icons (always visible), with focus it expands over the content and shows the texts
+// Sidebar: with "always with text" the bar stays open. Otherwise the thin icon rail is not shown.
+// Focus (Back, or Left on the Live TV groups column) opens the full bar with labels over the content.
 private val SidebarBg: Color get() = lerp(Look.bg, Color.Black, 0.25f)
 private val SidebarInk = Color(0xFFCFCFD6)
 
@@ -167,26 +168,44 @@ object SidebarPrefs {
     fun align(): Alignment = when (pos) { RIGHT -> Alignment.CenterEnd; TOP -> Alignment.TopCenter; else -> Alignment.CenterStart }
 }
 
+/**
+ * Left bar, icons-only (the default): nothing is drawn until [revealed].
+ * Back and Left on the Live TV groups column call [open]; the full labeled bar then takes focus.
+ */
+object SidebarRail {
+    var revealed by mutableStateOf(false)
+        private set
+
+    fun hidden(): Boolean = SidebarPrefs.pos == SidebarPrefs.LEFT && !SidebarPrefs.labels
+
+    fun open() { if (hidden()) revealed = true }
+
+    fun open(focus: FocusRequester) {
+        if (hidden()) revealed = true else runCatching { focus.requestFocus() }
+    }
+
+    fun hide() { revealed = false }
+}
+
 /** Height of the bar at the top. */
 val TopBarH: androidx.compose.ui.unit.Dp get() = dpx(68)
 
-/** Space for the sidebar at the content (left, right or top). */
+/** Space for the sidebar at the content (left, right or top). The hidden left icon rail reserves nothing. */
 fun Modifier.sidebarPad(): Modifier = when (SidebarPrefs.pos) {
     SidebarPrefs.RIGHT -> this.padding(end = DS.SidebarW)
     SidebarPrefs.TOP -> this.padding(top = TopBarH)
-    else -> this.padding(start = DS.SidebarW)
+    else -> if (SidebarPrefs.labels) this.padding(start = DS.SidebarW) else this
 }
 
-/** Distance from the left to the content (only with the bar on the left). */
-val SideStart: androidx.compose.ui.unit.Dp get() = if (SidebarPrefs.pos == SidebarPrefs.LEFT) DS.SidebarW else 0.dp
+/** Distance from the left to the content (only with the labeled bar on the left). */
+val SideStart: androidx.compose.ui.unit.Dp get() = if (SidebarPrefs.pos == SidebarPrefs.LEFT && SidebarPrefs.labels) DS.SidebarW else 0.dp
 
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
 fun Sidebar(tab: Int, onTab: (Int) -> Unit, modifier: Modifier, activeFocus: FocusRequester, onFocusIn: (Boolean) -> Unit) {
     var focusIn by remember { mutableStateOf(false) }   // = the sidebar has focus
+    var heldFocus by remember { mutableStateOf(false) }
     val pos = SidebarPrefs.pos
-    // While the View live preview is open the app is only looked at: the bar does not open by itself (only "always with text" does)
-    val expanded = (focusIn && !ViewLive.active) || SidebarPrefs.labels
     val fm = LocalFocusManager.current
     val scope = rememberCoroutineScope()
     val visible = AppSettings.menuOrder.filter { it !in AppSettings.menuHidden }
@@ -194,6 +213,11 @@ fun Sidebar(tab: Int, onTab: (Int) -> Unit, modifier: Modifier, activeFocus: Foc
     // Entry that receives the "active" focus requester: the active tab, or the first entry when the active tab is hidden
     // (Search is hidden by default); without it Back from the search results had no sidebar item to go to (T-013)
     val anchorId = if (activeVisible) tab else visible.firstOrNull()
+    val railHidden = SidebarRail.hidden()
+    val forceOpen = railHidden && SidebarRail.revealed
+    // While the View live preview is open the app is only looked at: the bar does not open by itself (only "always with text" does).
+    // A revealed left bar opens straight to the labeled width (no icon rail).
+    val expanded = SidebarPrefs.labels || ((focusIn || forceOpen) && !ViewLive.active)
     // Back into the content: the direction away from the bar
     val outKey = when (pos) { SidebarPrefs.RIGHT -> Key.DirectionLeft; SidebarPrefs.TOP -> Key.DirectionDown; else -> Key.DirectionRight }
     val onPick: (Int) -> Unit = { id ->
@@ -225,7 +249,26 @@ fun Sidebar(tab: Int, onTab: (Int) -> Unit, modifier: Modifier, activeFocus: Foc
             } else false
         }
         .focusGroup()
-        .onFocusChanged { focusIn = it.hasFocus; onFocusIn(it.hasFocus) }
+        .onFocusChanged {
+            val has = it.hasFocus
+            focusIn = has
+            onFocusIn(has)
+            // The hidden rail composes only while opening. Ignore the first hasFocus=false, before the request lands.
+            if (has) heldFocus = true
+            else if (heldFocus && railHidden) { heldFocus = false; SidebarRail.hide() }
+        }
+
+    // Revealed on this frame: the items exist after this composition, so focus can move onto the labeled bar.
+    LaunchedEffect(forceOpen) {
+        if (!forceOpen) return@LaunchedEffect
+        var ok = false
+        repeat(16) {
+            ok = runCatching { activeFocus.requestFocus() }.getOrDefault(false)
+            if (ok) return@LaunchedEffect
+            delay(40)
+        }
+        if (!ok) SidebarRail.hide()
+    }
 
     if (pos == SidebarPrefs.TOP) {
         // Bar at the top: icons with text side by side
@@ -248,6 +291,9 @@ fun Sidebar(tab: Int, onTab: (Int) -> Unit, modifier: Modifier, activeFocus: Foc
         }
         return
     }
+
+    // Default left bar: no always-visible icon rail. The labeled bar is composed only after it is opened.
+    if (railHidden && !forceOpen && !focusIn) return
 
     val right = pos == SidebarPrefs.RIGHT
     val w by animateDpAsState(if (expanded) DS.SidebarOpenW else DS.SidebarCollapsedW, if (Look.motion == 0) snap() else tween(220), label = "sideW")

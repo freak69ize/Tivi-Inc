@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Live TV: the thin icon-only sidebar is no longer always on screen. On the groups column, Left opens the full sidebar with labels (Home, Movies, and the rest). Right, Back, and choosing an entry behave as before. "Always with text", and a bar on the right or at the top, are unchanged
 
 ## 1.4.1
 - Fix: 1.4 did not open after the update on user devices. R8 over the whole app (T-024) is switched off again (`enable = false` in app/build.gradle.kts, the rollback from ADR 0005); versionCode 6. Cause not confirmed by a crash log (unverified). Install 1.4.1 over 1.4; data is kept (same signature)

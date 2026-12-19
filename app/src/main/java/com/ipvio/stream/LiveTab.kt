@@ -518,7 +518,13 @@ private fun CatRow(
             .background(if (f) Color(0x33FFFFFF) else if (selected) Accent1.copy(alpha = 0.16f) else Color.Transparent)
             .onFocusChanged { f = it.isFocused; if (it.isFocused) onFocus() }
             .onPreviewKeyEvent { e ->
-                if (e.type == KeyEventType.KeyDown && e.key == Key.DirectionRight && e.nativeKeyEvent.repeatCount == 0) { onRight(); true } else false
+                if (e.type != KeyEventType.KeyDown || e.nativeKeyEvent.repeatCount != 0) return@onPreviewKeyEvent false
+                when (e.key) {
+                    // Groups are the leftmost column. Left opens the labeled sidebar (there is no icon rail beside it).
+                    Key.DirectionLeft -> if (SidebarRail.hidden()) { SidebarRail.open(); true } else false
+                    Key.DirectionRight -> { onRight(); true }
+                    else -> false
+                }
             }
             .favKeys { onFav() }
             .clickable(onClick = onClick)

@@ -155,7 +155,7 @@ fun SearchScreen(
     BackHandler(enabled = !inSidebar) {
         // requestFocus returns false (no exception) when the target is not on screen: then go on to the sidebar instead of doing nothing
         val toInput = !fieldFocused && runCatching { ContentFocus.req.requestFocus() }.getOrDefault(false)
-        if (!toInput) runCatching { sideFocus.requestFocus() }
+        if (!toInput) SidebarRail.open(sideFocus)
     }
 
     Box(Modifier.fillMaxSize()) {
