@@ -78,7 +78,8 @@ private val CATS = listOf(
     // Donate is the last tile of the overview (bottom right); pages added later get indices after it
     Cat(AIcon.HeartFilled, "Spende", "Unterstütze IPVIO Stream"),
     // T-275d: IPVIO Discover (DiscoverSettingsPage.kt); "Discover" is a name and is not translated
-    Cat(AIcon.Sparkle, "Discover", DiscoverSettingsLogic.TILE_SUB)
+    Cat(AIcon.Sparkle, "Discover", DiscoverSettingsLogic.TILE_SUB),
+    Cat(AIcon.Play, "Movies", "Devine folder on SD card or USB")
 )
 
 /** Settings search (B-140): one setting, the page it is on (index into [CATS]) and the words that find it. */
@@ -143,7 +144,8 @@ private val SETTING_HITS = listOf(
     SettingHit("Sports Hub", 18, "sport liga"),
     SettingHit("Update-Prüfung", 19, "update version"),
     SettingHit("Alles zurücksetzen", 20, "reset standard"),
-    SettingHit("Discover", DiscoverSettingsLogic.PAGE, "empfehlung vorschlag stimmung mood picker")
+    SettingHit("Discover", DiscoverSettingsLogic.PAGE, "empfehlung vorschlag stimmung mood picker"),
+    SettingHit("Movies (Devine folder)", Devine.PAGE, "devine sd usb ordner filme")
 )
 
 /** Open a settings page directly (e.g. profile circle at the top with only one profile: page "Profiles"). */
@@ -163,7 +165,7 @@ object SettingsNav {
 
 /**
  * Groups of the settings overview (B-125). Each entry is the index into [CATS], which is also the page number,
- * so moving a tile between groups never changes a page. Every index 0..22 appears exactly once.
+ * so moving a tile between groups never changes a page. Every index 0..23 appears exactly once.
  */
 internal object SettingsGroups {
     /** Heading and tile indices, in display order. */
@@ -174,8 +176,8 @@ internal object SettingsGroups {
         "Konto" to listOf(10, 11, 12, 22),              // Profile, API-Schlüssel, Jugendschutz, Discover (T-275d)
         "System" to listOf(0, 1, 13, 14)                // Allgemein, Sprache & Region, Speicher, Diagnose
     )
-    /** Set apart below the groups, without a heading: About and Reset all (bottom left). */
-    val FOOTER: List<Int> = listOf(19, 20)
+    /** Set apart below the groups, without a heading: About, Reset all, and Movies (bottom left). */
+    val FOOTER: List<Int> = listOf(19, 20, Devine.PAGE)
     /** Donate: apart from every other tile, bottom right of the overview, always visible (T-161). */
     const val DONATE = 21
     /** "Reset all": the only tile with the danger outline at rest. */
@@ -322,6 +324,7 @@ fun SettingsHub(onAdd: () -> Unit, reload: () -> Unit) {
                 SettingsNav.RESET_ALL -> ResetAllPage(ctx)
                 SettingsNav.RESET_ALL + 1 -> DonateSection(ctx)
                 SettingsNav.DISCOVER -> DiscoverSettingsPage(ctx)
+                Devine.PAGE -> DevineSettingsPage(ctx)
             }
             // Every settings tab ends with a way back to the defaults. It resets only the settings of the tab that is open.
             if (SettingsResetLogic.hasReset(page)) {

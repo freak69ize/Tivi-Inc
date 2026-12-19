@@ -692,7 +692,7 @@ private fun AppContent() {
         var playUrl = url
         var alts = emptyList<Variant>()
         var note: String? = null
-        if (item.kind == Kind.MOVIE && !item.id.startsWith("rec:")) {
+        if (item.kind == Kind.MOVIE && !item.id.startsWith("rec:") && !Devine.owns(item)) {
             // Same movie in other qualities (own entries of the provider): choose to suit the device, the rest as fallbacks
             // T-099: the labels are built from the same list as on the detail page (with the other languages), but the
             // automatic choice and the fallbacks stay in the language of the chosen source: never another language by itself

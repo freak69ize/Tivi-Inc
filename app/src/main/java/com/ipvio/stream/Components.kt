@@ -57,6 +57,7 @@ fun Modifier.drawnBorder(width: Dp, radius: Dp, color: () -> Color): Modifier = 
 
 @Composable
 fun rememberMetaState(item: Item): MetaState {
+    if (Devine.owns(item)) return MetaState(Devine.meta(item), true)
     val ctx = LocalContext.current
     var m by remember(item.id) { mutableStateOf(MetaRepo.cached(item)) }
     var done by remember(item.id) {

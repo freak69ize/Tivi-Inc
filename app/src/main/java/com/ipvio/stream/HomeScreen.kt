@@ -587,6 +587,7 @@ fun HomeScreen(
     LaunchedEffect(byId.size, Library.favs.size) {
         if (byId.isNotEmpty() && !data.partial) NewEpisodes.checkLoading(ctx, Library.favs.mapNotNull { byId[it] }.filter { it.kind == Kind.SERIES })   // T-348
     }
+    LaunchedEffect(Unit) { Devine.start(ctx) }
 
     SideEffect { if (!hidden) { NavState.tab = tab; ContentFocus.tab = if (tab in 0 until MenuLogic.COUNT) tab else -1 } }
 
@@ -1187,13 +1188,22 @@ fun HomeScreen(
                             val groups = if (isM) movieG else seriesG
                             if (heroItems.isNotEmpty()) item(key = "hero$tab") { Hero(heroItems, heroH, false, snapOpen, snapPlay, header, { heroScroll(states[tab]) }) { scope.launch { states[tab].animateScrollToItem(0) } } }
                             else item(key = "top$tab") { header(Modifier) }
+                            // Devine is the first row on Movies. It scrolls with the page (it is not pinned).
+                            if (isM) item(key = "devine", contentType = "row") {
+                                DevineRow(
+                                    snapOpen,
+                                    upReq = HeaderFocus.profile,
+                                    leftReq = if (heroItems.isNotEmpty()) HeroFocus.second else null
+                                )
+                            }
                             // Popular (trending, otherwise top rated) directly under the big picture. First row:
                             // "Show all" up = profile at the top right, left = "To list" in the picture
                             val tt = trendK
                             val pop = if (tt.size >= 5) tt else top
+                            val devineFirst = isM && Devine.items.isNotEmpty()
                             if (pop.size >= 3) item(key = "pop$tab") {
                                 ItemsRow(if (isM) "Beliebte Filme" else "Beliebte Serien", pop, cardW, snapOpen,
-                                    upReq = HeaderFocus.profile, leftReq = if (heroItems.isNotEmpty()) HeroFocus.second else null) {
+                                    upReq = if (devineFirst) null else HeaderFocus.profile, leftReq = if (devineFirst) null else if (heroItems.isNotEmpty()) HeroFocus.second else null) {
                                     snapBrowse(BrowseReq((if (isM) "Beliebte Filme" else "Beliebte Serien"), pop, SORT_PLAYLIST))
                                 }
                             }
@@ -1345,7 +1355,7 @@ private fun CalmButton(text: String, icon: AIcon, selected: Boolean) {
 private const val CONTENT_MODE_HINT = "Es gibt keine %s. Falls es welche geben sollte, prüfe Einstellungen > Playlists: Der Inhaltsmodus dieser Playlist steht vielleicht auf „%s“."
 
 @Composable
-private fun EmptyHint(text: String) {
+internal fun EmptyHint(text: String) {
     // Round 17: notice with icon, larger and calmer (instead of a small gray line)
     Row(Modifier.padding(horizontal = DS.PageX, vertical = dpx(20)), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(dpx(14))) {
         AppIcon(AIcon.Info, Accent2, size = dpx(26))

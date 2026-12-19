@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Movies: a Devine row is the first row on the Movies page and scrolls with the other rows. It lists videos from a folder on an SD card or USB drive, chosen under Settings > Movies. Each poster, and the background of that movie's detail page, is a frame from five minutes into the video.
 - Live TV: the thin icon-only sidebar is no longer always on screen. On the groups column, Left opens the full sidebar with labels (Home, Movies, and the rest). Right, Back, and choosing an entry behave as before. "Always with text", and a bar on the right or at the top, are unchanged
 
 ## 1.5.8 (versionCode 24)

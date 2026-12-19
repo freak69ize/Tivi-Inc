@@ -332,6 +332,7 @@ object MetaRepo {
     }
 
     suspend fun basic(ctx: Context, i: Item): Meta? {
+        if (Devine.owns(i)) return Devine.meta(i)
         if (!enabled() || i.kind == Kind.LIVE) return null
         val k = key(i)
         memGet(k)?.let { return it }
@@ -464,6 +465,7 @@ object MetaRepo {
      * counted as outdated, which made browsing slow. Elsewhere the details come without the age rating.
      */
     suspend fun extended(ctx: Context, i: Item, rematched: Boolean = false, needAge: Boolean = false): Meta? {
+        if (Devine.owns(i)) return Devine.meta(i)
         if (!enabled()) return providerMeta(ctx, i, needAge)
         val b = basic(ctx, i) ?: return providerMeta(ctx, i, needAge)
         if (MetaFreshLogic.fresh(b.extended, b.uiLang == Lang.code(), b.checked, b.ageChecked, needAge)) return b

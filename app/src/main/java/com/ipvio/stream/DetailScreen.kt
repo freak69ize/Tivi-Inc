@@ -164,12 +164,18 @@ private fun DetailScreenFull(
         if (heroFocused && !embedded) repeat(4) { delay(70); listState.scrollToItem(0) }
     }
     BackHandler(enabled = !embedded, onBack = onBack)
-    var meta by remember(item.id) { mutableStateOf(MetaRepo.cached(item)) }
-    var metaDone by remember(item.id) { mutableStateOf(!MetaRepo.usable(item) || item.kind == Kind.LIVE) }
+    var meta by remember(item.id) { mutableStateOf(if (Devine.owns(item)) Devine.meta(item) else MetaRepo.cached(item)) }
+    var metaDone by remember(item.id) { mutableStateOf(Devine.owns(item) || !MetaRepo.usable(item) || item.kind == Kind.LIVE) }
     // The age rating is fetched for older stored details only on the real detail page, not in the list preview (1.4.5)
     val needAge = !embedded || showActions
     LaunchedEffect(item.id, needAge) {
+        if (Devine.owns(item)) { meta = Devine.meta(item); metaDone = true; return@LaunchedEffect }
         MetaRepo.extended(ctx, item, needAge = needAge)?.let { meta = it }
+        metaDone = true
+    }
+    if (Devine.owns(item)) {
+        val live = Devine.meta(item)
+        meta = live
         metaDone = true
     }
     val credits by produceState<Credits?>(null, meta?.tmdbId) {
@@ -210,7 +216,7 @@ private fun DetailScreenFull(
     // Movies: the same movie in other qualities (own entries of the provider)
     val movieAlts by produceState(listOf(item), item, all) {
         // T-099: also the same movie in the other languages (lists show one language version per title)
-        if (item.kind == Kind.MOVIE) value = withContext(Dispatchers.Default) { Sources.withLanguages(item, all) }
+        if (item.kind == Kind.MOVIE && !Devine.owns(item)) value = withContext(Dispatchers.Default) { Sources.withLanguages(item, all) }
     }
     val movieQs = remember(movieAlts) { QORDER.filter { q -> movieAlts.any { it.quality == q } } }
     // Round 14: choose the source of a movie explicitly (same movie several times in the playlist, e.g. HD and 4K)

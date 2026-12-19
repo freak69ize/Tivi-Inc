@@ -9,7 +9,7 @@ class SettingsGroupsTest {
     private val all = SettingsGroups.GROUPS.flatMap { it.second } + SettingsGroups.FOOTER + SettingsGroups.DONATE
 
     @Test fun everyPageAppearsExactlyOnce() {
-        assertEquals((0..22).toList(), all.sorted())
+        assertEquals((0..23).toList(), all.sorted())
     }
 
     @Test fun groupsFitOneScreenGrid() {
