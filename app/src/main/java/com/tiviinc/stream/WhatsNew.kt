@@ -72,6 +72,9 @@ object WhatsNew {
     const val BUG_FIXES = "## Bug fixes (hopefully lol)"
 
     val NOTES: Map<String, List<String>> = mapOf(
+        "1.5.27" to listOf(
+            "Coming from the previous app: playlists and settings are copied once on first start when that data is still on the device. Nothing there is deleted. If something is missing, restore a backup."
+        ),
         // 1.5.1 (also covers 1.5.0, which had no notes): Trakt first, then the most important changes and fixes
         "1.5.1" to listOf(
             "## Trakt",

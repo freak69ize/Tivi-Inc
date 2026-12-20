@@ -46,6 +46,8 @@ import coil.Coil
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Before any playlist or setting is read. One try; the old package's files are not removed.
+        PackageMigrate.run(this)
         StallPerf.start()   // T-340: test builds only (stalls over 100 ms, frame statistics of the first 30 s)
         StartPerf.begin()   // T-339: test builds only
         StartPerf.watchGates()
