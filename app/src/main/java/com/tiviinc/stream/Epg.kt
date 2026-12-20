@@ -1,0 +1,627 @@
+package com.tiviinc.stream
+
+import android.content.Context
+import android.util.Base64
+import android.util.Xml
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
+import kotlinx.coroutines.withContext
+import okhttp3.Request
+import org.json.JSONObject
+import org.xmlpull.v1.XmlPullParser
+import java.io.BufferedInputStream
+import java.io.InputStream
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.TimeZone
+import java.util.concurrent.ConcurrentHashMap
+import java.util.zip.GZIPInputStream
+
+private val FMT = object : ThreadLocal<HashMap<String, SimpleDateFormat>>() {
+    override fun initialValue() = HashMap<String, SimpleDateFormat>()
+}
+
+private fun fmt(pattern: String): SimpleDateFormat {
+    val loc = Lang.locale()
+    val m = FMT.get()!!
+    val f = m.getOrPut(pattern + "|" + loc.toLanguageTag()) { SimpleDateFormat(pattern, loc) }
+    f.timeZone = epgZone()
+    return f
+}
+
+/** Time zone for all clock times (setting "Time zone" under Language & Region; default: system time of the device). */
+fun epgZone(): TimeZone = General.zone()
+
+/** Clock time in the chosen format (24 h / 12 h) and in the chosen time zone. The formatters are reused per thread. */
+fun hhmm(sec: Long): String = fmt(SettingsLogic.timePattern(General.timeFmt, General.sys24)).format(Date(sec * 1000))
+
+/** Day "Mo 19.10." in the chosen time zone and language. */
+fun dayLabel(sec: Long): String = fmt("EE dd.MM.").format(Date(sec * 1000))
+
+/** Full date "Monday 19.10.2026" in the chosen time zone and language (T-262d, Schedule heading). */
+fun fullDayLabel(sec: Long): String = fmt("EEEE dd.MM.yyyy").format(Date(sec * 1000))
+
+/** Weekday name "Monday" (T-321c, first line of a Schedule day chip). */
+fun weekdayLabel(sec: Long): String = fmt("EEEE").format(Date(sec * 1000))
+
+/** Short date "Mon 21 Apr" (T-321c, second line of a Schedule day chip). */
+fun shortDateLabel(sec: Long): String = fmt("EEE d MMM").format(Date(sec * 1000))
+
+/** Short weekday "Tue" (T-321g, favourite team card). */
+fun weekdayShort(sec: Long): String = fmt("EEE").format(Date(sec * 1000))
+
+/** Weekday and day of the month "Tue 22" (T-321g, favourite games and broadcasts). */
+fun dayNumLabel(sec: Long): String = fmt("EEE d").format(Date(sec * 1000))
+
+/** Date of the Schedule heading "Saturday, 19 April" (T-321c). */
+fun headingDayLabel(sec: Long): String = fmt("EEEE, d MMMM").format(Date(sec * 1000))
+
+/** Shared network access for program info: one client (connections are reused) and at most 6 requests at the same time. */
+object EpgNet {
+    val client = Net.withTimeouts(8, 12)
+    val gate = Semaphore(6)
+
+    suspend fun fetch(url: String): String? = gate.withPermit {
+        withContext(Dispatchers.IO) {
+            try {
+                client.newCall(Request.Builder().url(url).build()).execute().use { r -> if (r.isSuccessful) r.body?.string() else null }
+            } catch (e: Exception) {
+                null
+            }
+        }
+    }
+}
+
+object Xmltv {
+    var status by mutableStateOf("Noch nicht geladen")
+    var channelCount by mutableStateOf(0)
+    private val progs = ConcurrentHashMap<String, List<EpgEntry>>()
+    private val client = Net.withTimeouts(20, 180)
+    // T-093: background priority, so parsing the guide does not slow down the screens and the player
+    private val scope = CoroutineScope(SupervisorJob() + BgWork.io + BgWork.guard)
+    private var job: Job? = null
+
+    private fun prefs(c: Context) = c.getSharedPreferences("ipvio_epg", Context.MODE_PRIVATE)
+    fun customUrl(c: Context): String = prefs(c).getString("custom", "") ?: ""
+    fun setCustom(c: Context, u: String) { prefs(c).edit().putString("custom", u.trim()).apply() }
+
+    /** T-153: own guide first (true) or the playlist's guide first and the own guide only for the gaps (false, default). */
+    var ownFirst by mutableStateOf(false)
+        private set
+    /** T-153: guide logos replace the playlist's logos (true); default false = guide logo only for channels without one. */
+    var preferGuideLogos by mutableStateOf(false)
+        private set
+    /** T-153: changes when logos or manual choices change, read by [logoFor] so channel rows draw again. */
+    var logoVersion by mutableStateOf(0)
+        private set
+    private var settingsRead = false
+
+    /** T-153: reads the own-guide settings once (called by [start] and the settings page). */
+    fun loadSettings(c: Context) {
+        if (settingsRead) return
+        settingsRead = true
+        val p = prefs(c)
+        ownFirst = p.getBoolean("own_first", false)
+        preferGuideLogos = p.getBoolean("guide_logos", false)
+        manual = EpgOverrideLogic.decode(c.getSharedPreferences(MAP_PREFS, Context.MODE_PRIVATE).getString("map", ""))
+    }
+    fun setOwnFirst(c: Context, on: Boolean) { ownFirst = on; prefs(c).edit().putBoolean("own_first", on).apply() }
+    fun setPreferGuideLogos(c: Context, on: Boolean) { preferGuideLogos = on; prefs(c).edit().putBoolean("guide_logos", on).apply(); logoVersion++ }
+
+    /** T-153: manual choices (channel ID → guide ID or [EpgOverrideLogic.NONE]); kept apart from "ipvio_epg" and backed up. */
+    const val MAP_PREFS = "ipvio_epgmap"
+    @Volatile private var manual: Map<String, String> = emptyMap()
+
+    /** T-153: manual choice of a channel: guide ID, [EpgOverrideLogic.NONE], or null = automatic. */
+    fun manualFor(i: Item): String? = manual[i.id]
+
+    /** T-153: ties [items] (a channel and its quality variants) to [guideId] ([EpgOverrideLogic.NONE] = no guide, null = automatic). */
+    fun setManual(c: Context, items: List<Item>, guideId: String?) {
+        loadSettings(c)
+        val m = EpgOverrideLogic.with(manual, items.map { it.id }, guideId)
+        manual = m
+        c.getSharedPreferences(MAP_PREFS, Context.MODE_PRIVATE).edit().putString("map", EpgOverrideLogic.encode(m)).apply()
+        Epg.trim()
+        logoVersion++
+    }
+
+    /** T-153: guide ID (lower case) → logo, for the channels the guide was loaded for. */
+    @Volatile private var icons: Map<String, String> = emptyMap()
+
+    /** T-153: all channels of the last loaded guide files (for the picker), empty when none was stored yet. Reads a file. */
+    fun guideChannels(c: Context): List<EpgOverrideLogic.GuideChannel> = runCatching {
+        java.io.File(c.cacheDir, EpgCacheLogic.CHANNELS_FILE).inputStream().buffered(1 shl 16).use { EpgCacheLogic.readChannels(it)?.second }
+    }.getOrNull() ?: emptyList()
+
+    /** T-153: guide ID a channel shows: manual choice, then tvg-id (with redirect), then the match by name. */
+    private fun guideKey(i: Item): String? =
+        EpgOverrideLogic.resolve(manual[i.id], i.tvgId?.let { keyOf(it) }, byItem[i.id])
+
+    /**
+     * T-153: logo of a channel row: the playlist's logo, the guide's logo when there is none (or always with
+     * [preferGuideLogos]). Cheap map lookups, safe in composition; other kinds keep their own logo.
+     */
+    fun logoFor(i: Item): String? {
+        if (i.kind != Kind.LIVE) return i.logo
+        @Suppress("UNUSED_VARIABLE") val v = logoVersion   // read so the rows draw again when logos arrive
+        val g = guideKey(i)?.let { icons[it] }
+        return EpgOverrideLogic.logo(i.logo, g, preferGuideLogos)
+    }
+
+    /** T-067: tvg-id (lower case) not found in the guide → guide ID matched by normalized ID or name ([EpgMatchLogic]). */
+    @Volatile private var redirect: Map<String, String> = emptyMap()
+    /** T-067: channel ID of a channel without tvg-id → guide ID matched by its name. */
+    @Volatile private var byItem: Map<String, String> = emptyMap()
+
+    private fun keyOf(id: String): String { val l = id.lowercase(); return if (progs.containsKey(l)) l else redirect[l] ?: l }
+    fun has(id: String?): Boolean = id != null && progs.containsKey(keyOf(id))
+    fun forChannel(id: String?): List<EpgEntry> = if (id == null) emptyList() else progs[keyOf(id)] ?: emptyList()
+
+    /** Program of a channel: by its tvg-id, or (T-067) by the guide channel its name was matched with. */
+    fun forItem(i: Item): List<EpgEntry> {
+        val k = guideKey(i) ?: return emptyList()
+        return progs[k] ?: emptyList()
+    }
+    fun hasItem(i: Item): Boolean = guideKey(i)?.let { progs.containsKey(it) } == true
+
+    /** T-093: addresses key, channels key and save time of the guide data in [progs] (0 = nothing loaded yet). */
+    @Volatile private var memKey = 0L
+    @Volatile private var memSig = 0L
+    @Volatile private var memAt = 0L
+
+    /**
+     * Loads the XMLTV program for the visible channels (hidden languages do not even arrive).
+     * Only what is needed is stored: window −1 h to +36 h, at most 80 shows per channel, description shortened,
+     * equal titles only once. If memory gets tight, parsing stops and keeps what has been read so far.
+     *
+     * [delayMs]: at app start the guide waits a little so the home screen and the playlist get the CPU first.
+     * T-093: the parsed guide is stored in the cache folder ([EpgCacheLogic]). A start shows the stored guide at once and
+     * downloads the file again only when the stored copy is older than 12 h, the guide addresses or the channels changed,
+     * or [force] is set (reload by the user). A failed download keeps the stored guide instead of emptying it.
+     */
+    /** T-153: addresses and channels of the last [start], for [restart] after a manual choice. */
+    @Volatile private var lastUrls: List<String> = emptyList()
+    @Volatile private var lastItems: List<Item> = emptyList()
+
+    /** T-153: loads again for the last addresses and channels (after a manual choice: the stored copy is shown meanwhile). */
+    fun restart(c: Context) { if (lastItems.isNotEmpty()) start(c, lastUrls, lastItems) }
+
+    fun start(c: Context, urls: List<String>, items: List<Item>, delayMs: Long = 0L, force: Boolean = false) {
+        loadSettings(c)
+        lastUrls = urls; lastItems = items
+        // T-153: several own addresses, and their place before or after the playlist's guide
+        val all = EpgOverrideLogic.orderUrls(urls, EpgOverrideLogic.splitUrls(customUrl(c)), ownFirst)
+        if (all.isEmpty()) { status = "Keine EPG-Adresse gefunden"; return }
+        // T-067: channels without tvg-id are matched by name, so a list without IDs can still get the program
+        // T-315 (PR #376): a short scan only; the full channel list is prepared on the guide worker below
+        if (items.none { it.kind == Kind.LIVE }) { status = "Playlist enthält keine Sender-IDs (tvg-id)"; return }
+        // T-153: guide channels chosen by hand are loaded too
+        val man = manual
+        val app = c.applicationContext
+        job?.cancel()
+        job = scope.launch {
+            // T-315 (PR #376): preparing a large playlist (56,000 live channels) runs here, not on the caller
+            val chans = ArrayList<EpgMatchLogic.Channel>()
+            val wanted = HashSet<String>()
+            for (item in items) {
+                if (item.kind != Kind.LIVE) continue
+                chans.add(EpgMatchLogic.Channel(item.id, item.title, item.tvgId, item.lang))
+                item.tvgId?.let { wanted.add(it.lowercase()) }
+                man[item.id]?.takeIf { it != EpgOverrideLogic.NONE }?.let { wanted.add(it) }
+            }
+            if (!isActive) return@launch
+            val uk = EpgCacheLogic.urlsKey(all)
+            val sig = EpgCacheLogic.channelSig(chans) * 31 + EpgOverrideLogic.sig(man)
+            val file = java.io.File(app.cacheDir, EpgCacheLogic.FILE)
+            val inMemory = memKey == uk && progs.isNotEmpty()
+            val head = when {
+                force -> null
+                inMemory -> Triple(memKey, memSig, memAt)
+                else -> runCatching { file.inputStream().buffered(4096).use { EpgCacheLogic.readHeader(it) } }.getOrNull()
+            }
+            val use = EpgCacheLogic.decide(head, uk, sig, System.currentTimeMillis(), force)
+            if (use != EpgCacheLogic.Use.NETWORK && !inMemory) {
+                // Short pause: the first frame of the home screen comes first
+                if (delayMs > 0) kotlinx.coroutines.delay(minOf(delayMs, 1_500L))
+                // weak1 restart: the guide stayed empty for 8 min with no line at all; this line shows the read began
+                Diag.note("Guide: reading the stored copy (${file.length() / 1_000_000} MB, $use)")
+                val t0 = System.currentTimeMillis()
+                val g = memGate()
+                val d = runCatching { file.inputStream().buffered(1 shl 16).use { EpgCacheLogic.read(it) { g.tight(0.70) } } }.getOrNull()
+                // T-108 (F47): freed meanwhile ([release]): the stored copy read in the meantime is not put back into memory
+                if (!isActive) return@launch
+                if (d != null && d.urlsKey == uk && d.progs.isNotEmpty()) {
+                    publish(d.progs, d.redirect, d.byItem, d.truncated, null, d.icons)
+                    memKey = uk; memSig = d.channelSig; memAt = d.savedAt
+                    Diag.note("Guide: stored copy used, ${d.progs.size} channels, read in ${System.currentTimeMillis() - t0} ms, ${(System.currentTimeMillis() - d.savedAt) / 60_000} min old")
+                } else if (use == EpgCacheLogic.Use.ONLY_CACHE) {
+                    runCatching { file.delete() }   // damaged or emptied: load from the network below
+                }
+                if (use == EpgCacheLogic.Use.ONLY_CACHE && d != null && d.urlsKey == uk && d.progs.isNotEmpty()) {
+                    // T-108 (F42), T-132: the read stopped for memory (right after a reload the heap is still full, and a
+                    // database-mode reload fills it again with the whole window about 30 s later): read the stored copy
+                    // again for about 15 min ([EpgCacheLogic.retryDelayMs]), each try after a quiet moment, and show it when
+                    // it has more channels. A copy stored as cut but read in full is not read again (it is not `stopped`).
+                    var cur: EpgCacheLogic.Data = d
+                    var tries = 0
+                    while (cur.stopped) {
+                        val wait = EpgCacheLogic.retryDelayMs(tries + 1) ?: break
+                        tries++
+                        kotlinx.coroutines.delay(wait)
+                        Calm.await()
+                        val g2 = memGate()
+                        val d2 = runCatching { file.inputStream().buffered(1 shl 16).use { EpgCacheLogic.read(it) { g2.tight(0.70) } } }.getOrNull() ?: break
+                        if (!isActive || d2.urlsKey != uk) break
+                        if (d2.progs.size > progs.size) {
+                            publish(d2.progs, d2.redirect, d2.byItem, d2.truncated, null, d2.icons)
+                            Diag.note("Guide: stored copy read again after memory got free, ${d2.progs.size} channels")
+                        }
+                        cur = d2
+                    }
+                    if (cur.stopped && isActive) Diag.note("Guide: stored copy still read only in part after $tries tries, ${progs.size} channels (memory)")
+                    return@launch
+                }
+            } else if (use == EpgCacheLogic.Use.ONLY_CACHE) return@launch
+            if (!inMemory && use == EpgCacheLogic.Use.NETWORK) Diag.note("Guide: no usable stored copy, loading from the network")
+            if (delayMs > 0) kotlinx.coroutines.delay(delayMs)
+            // T-096: with a stored guide on screen the download waits for a moment without keys (the XML parse is the
+            // heaviest CPU work after the start). Without a guide, or with "Reload", it starts at once.
+            if (!force && progs.isNotEmpty()) Calm.await()
+            if (progs.isEmpty()) status = "Wird geladen …"
+            val map = HashMap<String, MutableList<EpgEntry>>()
+            var err: String? = null
+            truncated = false
+            // Channels with archive (catchup): also keep past shows (at most 7 days, memory)
+            val past = HashMap<String, Int>()
+            for (it in items) {
+                val id = it.tvgId ?: continue
+                val d = Catchup.of(it)?.days ?: continue
+                val k = id.lowercase()
+                past[k] = maxOf(past[k] ?: 0, d.coerceAtMost(7))
+            }
+            val red = HashMap<String, String>()
+            val bi = HashMap<String, String>()
+            // T-153: logos of all guide channels, and the channel list for the picker (first guide file wins an ID)
+            val allIcons = HashMap<String, String>()
+            val dir = LinkedHashMap<String, EpgOverrideLogic.GuideChannel>()
+            val job0 = coroutineContext[Job]
+            for (u in all) {
+                if (!isActive) break
+                try { parse(u, wanted, map, past, chans, red, bi, allIcons, dir, EpgOverrideLogic.hostOf(u)) { job0?.isActive != false } } catch (e: Exception) { err = if (e is PlaylistError) e.message else e.javaClass.simpleName }
+                catch (e: OutOfMemoryError) {
+                    // T-093: a guide too large for the memory: keep what was read (like the heap check in parse), no crash
+                    truncated = true; err = "OutOfMemoryError"; break
+                }
+            }
+            // T-108 (F47): freed while downloading ([release], a database-mode reload needs the memory): the download is dropped
+            // instead of being put on screen and stored (the parse stops at its next check); the guide starts again after the load
+            if (!isActive) return@launch
+            // T-093: nothing came from the network but the stored guide is shown: keep it (next try at the next start)
+            if (map.isEmpty() && progs.isNotEmpty() && memKey == uk) {
+                Diag.note("Guide: download failed (${err ?: "empty"}), stored copy kept")
+                return@launch
+            }
+            val sorted = HashMap<String, List<EpgEntry>>(map.size * 2)
+            for ((k, v) in map) sorted[k] = v.sortedBy { it.start }
+            map.clear()
+            // T-153: only the logos of channels that are shown are kept in memory and in the stored copy
+            val keepIcons = HashMap<String, String>()
+            for (k in wanted + red.values + bi.values) allIcons[k]?.let { keepIcons[k] = it }
+            allIcons.clear()
+            publish(sorted, red, bi, truncated, err, keepIcons)
+            if (dir.isNotEmpty()) runCatching {
+                val tmp = java.io.File(app.cacheDir, EpgCacheLogic.CHANNELS_FILE + ".tmp")
+                tmp.outputStream().buffered(1 shl 16).use { EpgCacheLogic.writeChannels(it, uk, dir.values.toList()) }
+                val f = java.io.File(app.cacheDir, EpgCacheLogic.CHANNELS_FILE)
+                if (!tmp.renameTo(f)) { f.delete(); tmp.renameTo(f) }
+            }
+            if (red.isNotEmpty() || bi.isNotEmpty()) Diag.note("Guide: ${red.size} channels matched by a similar ID or name, ${bi.size} channels without tvg-id matched by name")
+            if (sorted.isNotEmpty()) {
+                val now = System.currentTimeMillis()
+                memKey = uk; memSig = sig; memAt = now
+                // Stored for the next start (temporary file first, so a crash never leaves half a file)
+                runCatching {
+                    val tmp = java.io.File(app.cacheDir, EpgCacheLogic.FILE + ".tmp")
+                    tmp.outputStream().buffered(1 shl 16).use { EpgCacheLogic.write(it, EpgCacheLogic.Data(uk, sig, now, sorted, red, bi, truncated, icons = keepIcons)) }
+                    if (!tmp.renameTo(file)) { file.delete(); tmp.renameTo(file) }
+                }.onFailure { runCatching { java.io.File(app.cacheDir, EpgCacheLogic.FILE + ".tmp").delete() } }
+            }
+        }
+    }
+
+    /** T-110 (automatic device test): a guide load or read is running. */
+    val busy: Boolean get() = job?.isActive == true
+
+    /** T-110 (automatic device test): the shown guide was cut for memory. */
+    val cut: Boolean get() = truncated
+
+    /**
+     * T-108 (F37): frees the guide held in memory (the stored copy in the cache folder stays) when a database-mode read
+     * runs out of memory. The next [start] reads the stored copy again. Returns the channels and shows freed (0, 0 = none).
+     */
+    fun release(): Pair<Int, Int> {
+        job?.cancel()
+        val ch = progs.size
+        if (ch == 0) return 0 to 0
+        val shows = progs.values.sumOf { it.size }
+        progs.clear()
+        redirect = emptyMap(); byItem = emptyMap(); icons = emptyMap()
+        memKey = 0L; memSig = 0L; memAt = 0L
+        channelCount = 0
+        status = "Wird geladen …"
+        return ch to shows
+    }
+
+    /**
+     * T-108 (F39): memory check of the guide reads. On Android System.gc() normally does not collect, so the heap use includes
+     * garbage; the check decides after a real collection, forced at most every 5 s ([GcGate]).
+     */
+    private fun memGate(): GcGate {
+        val rt = Runtime.getRuntime()
+        return GcGate(5_000L, { (rt.totalMemory() - rt.freeMemory()).toDouble() / rt.maxMemory() }, { System.nanoTime() / 1_000_000 }, { rt.gc() })
+    }
+
+    /** Puts a guide on screen (network or stored copy) and sets the status line. */
+    private fun publish(m: Map<String, List<EpgEntry>>, red: Map<String, String>, bi: Map<String, String>, cut: Boolean, err: String?, ic: Map<String, String> = emptyMap()) {
+        icons = ic
+        logoVersion++
+        progs.clear()
+        progs.putAll(m)
+        truncated = cut   // T-108 (F42): also for a stored copy read only in part
+        redirect = red
+        byItem = bi
+        channelCount = progs.size
+        status = if (progs.isEmpty()) "Keine Programmdaten erhalten (${err ?: "leer"})"
+        else if (cut) "Geladen: ${progs.size} Sender mit Programm (gekürzt, Speicher knapp)"
+        else "Geladen: ${progs.size} Sender mit Programm"
+    }
+
+    private fun parseTime(s: String?): Long? = xmltvTime(s)
+
+    private const val MAX_PER_CHANNEL = 80
+    private const val MAX_DESC = 400
+    @Volatile private var truncated = false
+
+    private fun shortDesc(d: String): String =
+        if (d.length <= MAX_DESC) d else d.substring(0, d.lastIndexOf(' ', MAX_DESC).takeIf { it > MAX_DESC / 2 } ?: MAX_DESC) + " …"
+
+    private fun parse(
+        url: String, wantedIds: Set<String>, out: HashMap<String, MutableList<EpgEntry>>, past: Map<String, Int> = emptyMap(),
+        chans: List<EpgMatchLogic.Channel> = emptyList(), red: HashMap<String, String> = HashMap(), bi: HashMap<String, String> = HashMap(),
+        icons: HashMap<String, String> = HashMap(), dir: LinkedHashMap<String, EpgOverrideLogic.GuideChannel> = LinkedHashMap(), source: String = "",
+        active: () -> Boolean = { true }
+    ) {
+        // T-067: the <channel> elements come before the programmes (XMLTV order); collected first, matched at the first programme
+        val guide = HashMap<String, List<String>>()
+        var wanted: Set<String> = wantedIds
+        var matched = false
+        client.newCall(Request.Builder().url(url).build()).execute().use { r ->
+            if (!r.isSuccessful) throw PlaylistError("HTTP ${r.code}")
+            var ins: InputStream = BufferedInputStream((r.body ?: throw PlaylistError("leer")).byteStream())
+            ins.mark(2)
+            val b1 = ins.read()
+            val b2 = ins.read()
+            ins.reset()
+            if (b1 == 0x1f && b2 == 0x8b) ins = GZIPInputStream(ins)
+            val p = Xml.newPullParser()
+            p.setInput(ins, null)
+            val now = System.currentTimeMillis() / 1000
+            val pool = StringPool()
+            val gate = memGate()
+            var seen = 0
+            // T-153: channel list and logos for the picker stop when memory gets tight (same check as the programmes)
+            var chSeen = 0
+            var listOff = false
+            var ev = p.eventType
+            while (ev != XmlPullParser.END_DOCUMENT) {
+                if (ev == XmlPullParser.START_TAG && p.name == "channel" && !matched) {
+                    val id = p.getAttributeValue(null, "id")?.trim()
+                    val names = ArrayList<String>(2)
+                    var icon: String? = null
+                    var inner = p.next()
+                    while (!(inner == XmlPullParser.END_TAG && p.name == "channel") && inner != XmlPullParser.END_DOCUMENT) {
+                        // T-153: channel logo of the guide
+                        if (inner == XmlPullParser.START_TAG && p.name == "icon" && icon == null) {
+                            icon = p.getAttributeValue(null, "src")?.trim()?.takeIf { it.startsWith("http") }
+                        }
+                        // Plain text of the tag (never throws, unlike nextText() on a tag with child elements)
+                        if (inner == XmlPullParser.START_TAG && p.name == "display-name" && names.size < 4) {
+                            inner = p.next()
+                            if (inner == XmlPullParser.TEXT) { p.text?.trim()?.takeIf { it.isNotEmpty() }?.let { names.add(it) } }
+                            continue
+                        }
+                        inner = p.next()
+                    }
+                    if (!id.isNullOrEmpty()) {
+                        guide[id] = names
+                        if (!listOff && ++chSeen % 1000 == 0 && gate.tight(0.70)) {
+                            listOff = true
+                            Diag.note("Guide: channel list for the picker cut at $chSeen channels (memory)")
+                        }
+                        if (!listOff) {
+                            val lid = id.lowercase()
+                            if (icon != null && lid !in icons) icons[lid] = icon
+                            if (lid !in dir) dir[lid] = EpgOverrideLogic.GuideChannel(lid, names.firstOrNull() ?: id, icon, source)
+                        }
+                    }
+                }
+                if (ev == XmlPullParser.START_TAG && p.name == "programme" && !matched) {
+                    matched = true
+                    if (chans.isNotEmpty() && guide.isNotEmpty()) {
+                        val m = EpgMatchLogic.match(chans, guide, red.keys + bi.keys)
+                        red.putAll(m.redirect)
+                        bi.putAll(m.byItem)
+                        wanted = wantedIds + m.targets
+                    }
+                    guide.clear()
+                }
+                if (ev == XmlPullParser.START_TAG && p.name == "programme") {
+                    val ch = p.getAttributeValue(null, "channel")?.lowercase()?.takeIf { it in wanted }
+                    val pd = if (ch != null) past[ch] ?: 0 else 0
+                    val s = if (ch != null) parseTime(p.getAttributeValue(null, "start")) else null
+                    val e = if (ch != null) parseTime(p.getAttributeValue(null, "stop")) else null
+                    // T-315 (PR #376): no text for channels, time ranges or programmes over the limit that are not stored
+                    val keep = ch != null && s != null && e != null &&
+                        e > now - (if (pd > 0) pd * 86400L else 3600L) && s < now + 129600 && epgSane(s, e) &&
+                        (out[ch]?.size ?: 0) < MAX_PER_CHANNEL + pd * 48
+                    var title = ""
+                    var desc = ""
+                    var inner = p.next()
+                    while (!(inner == XmlPullParser.END_TAG && p.name == "programme") && inner != XmlPullParser.END_DOCUMENT) {
+                        if (keep && inner == XmlPullParser.START_TAG) {
+                            if (p.name == "title" && title.isEmpty()) title = p.nextText()
+                            else if (p.name == "desc" && desc.isEmpty()) desc = p.nextText()
+                        }
+                        inner = p.next()
+                    }
+                    if (keep && ch != null && s != null && e != null) {
+                        out.getOrPut(ch) { ArrayList() }.add(EpgEntry(pool.of(title), shortDesc(desc), s, e))
+                    }
+                    // Memory is getting tight: stop and keep what has been read so far (better gaps in the program than a crash)
+                    // T-108 (F39): decided after a real collection (GcGate, as the playlist guards since F26): garbage counted as
+                    // used memory cut the guide on a weak device ("truncated, memory tight", 3,048 of 3,062 channels)
+                    if (++seen % 5000 == 0 && gate.tight(0.70)) { truncated = true; return }
+                    // T-108 (F47): the load was stopped ([release]): stop reading (the caller drops what was read)
+                    if (seen % 500 == 0 && !active()) return
+                }
+                ev = p.next()
+            }
+        }
+    }
+}
+
+/** Small cache with an upper limit: the most recently used entries stay, the oldest drop out. */
+class LruCache<K, V>(private val max: Int) {
+    private val map = object : LinkedHashMap<K, V>(64, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<K, V>?) = size > max
+    }
+    @Synchronized operator fun get(k: K): V? = map[k]
+    @Synchronized operator fun set(k: K, v: V) { map[k] = v }
+    @Synchronized fun clear() = map.clear()
+}
+
+object Epg {
+    private val cache = LruCache<String, Pair<Long, List<EpgEntry>>>(400)
+    fun trim() = cache.clear()
+    private val LIVE_RE = Regex("""^(https?://[^/]+)/(?:live/)?([^/]+)/([^/]+)/(\d+)(?:\.\w+)?(?:\?.*)?$""")
+
+    fun supported(item: Item): Boolean = LIVE_RE.matches(item.url) || Xmltv.hasItem(item)
+
+    /** Address of the Xtream program query [action] for a channel or null if the channel has no Xtream address. */
+    internal fun xtreamApi(item: Item, action: String): String? {
+        val p = LIVE_RE.find(item.url)?.groupValues ?: return null
+        return "${p[1]}/player_api.php?username=${p[2]}&password=${p[3]}&action=$action&stream_id=${p[4]}"
+    }
+
+    /** Xtream delivers title and description Base64-encoded, but some providers in plain text. */
+    private fun decode(s: String): String {
+        if (s.isBlank()) return ""
+        return try {
+            val d = String(Base64.decode(s, Base64.DEFAULT), Charsets.UTF_8)
+            if (d.isBlank() || d.contains('\uFFFD')) s else d
+        } catch (e: Exception) {
+            s
+        }
+    }
+
+    /** Reads "epg_listings" of an Xtream response; broken entries are skipped. Result sorted by start time. */
+    internal fun parseListings(body: String, keep: (start: Long, end: Long) -> Boolean = { _, _ -> true }): List<EpgEntry> {
+        val out = ArrayList<EpgEntry>()
+        try {
+            val a = JSONObject(body).optJSONArray("epg_listings")
+            if (a != null) for (x in 0 until a.length()) {
+                val o = a.getJSONObject(x)
+                val s = o.optString("start_timestamp").toLongOrNull() ?: continue
+                val e = o.optString("stop_timestamp").toLongOrNull() ?: continue
+                if (!epgSane(s, e) || !keep(s, e)) continue
+                out.add(EpgEntry(decode(o.optString("title")), decode(o.optString("description")), s, e))
+            }
+        } catch (e: Exception) {
+        }
+        out.sortBy { it.start }
+        return out
+    }
+
+    /** Running and upcoming shows of a channel. Order: cache, loaded XMLTV (immediately), then Xtream query. */
+    suspend fun now(item: Item): List<EpgEntry> {
+        val nowMs = System.currentTimeMillis()
+        val nowSec = nowMs / 1000
+        cache[item.id]?.let { if (nowMs - it.first < 120_000) return it.second }
+        // Everything below (XMLTV filter, JSON parsing, Base64) runs off the main thread, whoever calls this
+        return withContext(Dispatchers.Default) { nowFresh(item, nowMs, nowSec) }
+    }
+
+    private suspend fun nowFresh(item: Item, nowMs: Long, nowSec: Long): List<EpgEntry> {
+        val local = Xmltv.forItem(item).filter { it.end > nowSec }
+        if (local.isNotEmpty() && current(local) != null) return local.take(8).also { cache[item.id] = nowMs to it }
+        val url = xtreamApi(item, "get_short_epg")
+        if (url != null) {
+            val body = EpgNet.fetch("$url&limit=8")
+            if (body != null) {
+                val out = parseListings(body)
+                if (out.isNotEmpty()) { cache[item.id] = nowMs to out; return out }
+            }
+        }
+        return local.take(8)
+    }
+
+    /** Cached result of [now] if it is still fresh, without any lookup or network (cheap enough for composition). */
+    fun peek(item: Item): List<EpgEntry>? {
+        val c = cache[item.id] ?: return null
+        return if (System.currentTimeMillis() - c.first < 120_000) c.second else null
+    }
+
+    fun current(list: List<EpgEntry>): EpgEntry? {
+        val n = System.currentTimeMillis() / 1000
+        return list.firstOrNull { n >= it.start && n < it.end }
+    }
+}
+
+data class Seg(val label: String, val start: Long, val end: Long)
+
+object IntroDb {
+    private val client = Net.base
+
+    suspend fun get(tmdbId: Int, season: Int, episode: Int, durMs: Long): List<Seg> {
+        val tv = if (season > 0 && episode > 0) "&season=$season&episode=$episode" else ""
+        val url = "https://api.theintrodb.org/v3/media?tmdb_id=$tmdbId$tv&duration_ms=$durMs"
+        val body = withContext(Dispatchers.IO) {
+            try {
+                client.newCall(Request.Builder().url(url).build()).execute().use { r ->
+                    if (r.isSuccessful) r.body?.string() else null
+                }
+            } catch (e: Exception) {
+                null
+            }
+        } ?: return emptyList()
+        val out = ArrayList<Seg>()
+        try {
+            val o = JSONObject(body)
+            // Only plausible sections (see SegLogic): missing end times for intro/recap or an "intro" in the middle of the episode
+            // would otherwise lead to buttons that do not fit
+            fun read(key: String, kind: Int, label: String) {
+                val a = o.optJSONArray(key) ?: return
+                for (x in 0 until a.length()) {
+                    val s = a.optJSONObject(x) ?: continue
+                    val st = if (!s.has("start_ms") || s.isNull("start_ms")) null else s.optLong("start_ms")
+                    val en = if (!s.has("end_ms") || s.isNull("end_ms")) null else s.optLong("end_ms")
+                    SegLogic.clean(kind, st, en, durMs)?.let { (a0, b0) -> out.add(Seg(label, a0, b0)) }
+                }
+            }
+            read("intro", SegLogic.INTRO, "Intro überspringen")
+            read("recap", SegLogic.RECAP, "Rückblick überspringen")
+            read("credits", SegLogic.CREDITS, "Abspann überspringen")
+        } catch (e: Exception) {
+        }
+        return out
+    }
+}

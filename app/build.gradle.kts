@@ -26,18 +26,18 @@ val keystore = Properties().apply {
 val hasKeystore = listOf("storeFile", "storePassword", "keyAlias", "keyPassword").all { !keystore.getProperty(it).isNullOrBlank() }
 
 android {
-    namespace = "com.ipvio.stream"
+    namespace = "com.tiviinc.stream"
     compileSdk {
         version = release(37)
     }
 
     defaultConfig {
-        applicationId = "com.ipvio.stream"
+        applicationId = "com.tiviinc.stream"
         minSdk = 24
         targetSdk = 37
         // Raise both for every release; the GitHub release tag must match versionName (e.g. tag "v1.1").
-        versionCode = 25
-        versionName = "1.5.9"
+        versionCode = 42
+        versionName = "1.5.26"
         // Name under the icon; the debug build overrides it (see buildTypes)
         manifestPlaceholders["appLabel"] = "Tivi-Inc"
 
@@ -70,10 +70,10 @@ android {
             optimization {
                 // R8 runs over the whole app in the classic way, without packageScope (T-024, ADR 0005). The libraries (Compose,
                 // Media3, OkHttp, Kotlin) are shrunk and optimized; without that Compose runs unoptimized and the UI is noticeably
-                // slower. The app's own code (com.ipvio.**) is kept unchanged by a keep rule, and renaming and repackaging of
+                // slower. The app's own code (com.tiviinc.**) is kept unchanged by a keep rule, and renaming and repackaging of
                 // classes are switched off. Rules: src/main/keepRules/reflection.keep. This also turns on resource shrinking.
                 // History: the library-only packageScope crashed the release at start with AGP 9.x (IllegalAccessError: renamed
-                // kotlin.text class, in androidx.startup.InitializationProvider); during 1.2 a build with com.ipvio.** in the
+                // kotlin.text class, in androidx.startup.InitializationProvider); during 1.2 a build with com.tiviinc.** in the
                 // scope (12.7 MB) did not start either (cause unknown, see ADR 0001).
                 // Rollback: set enable = false (this one line).
                 enable = true
