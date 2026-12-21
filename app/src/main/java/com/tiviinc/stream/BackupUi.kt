@@ -31,9 +31,12 @@ internal fun BackupTab(ctx: Context) {
     var remotes by remember { mutableStateOf<List<DriveSync.Remote>?>(null) }
     var chosen by remember { mutableStateOf(BackupSelectLogic.ALL) }
     val noPicker = "This device has no file picker. Use \"Create backup\" instead."
+    val preferSave = remember { booleanArrayOf(true) }
+    val preferFull = remember { booleanArrayOf(true) }
+    val preferLoad = remember { booleanArrayOf(true) }
 
     // Save to a freely chosen place (Google Drive, Downloads, USB ...) or load from there
-    val saveAs = androidx.activity.compose.rememberLauncherForActivityResult(ChooserCreateDocument("application/json")) { uri ->
+    val saveAs = androidx.activity.compose.rememberLauncherForActivityResult(ChooserCreateDocument({ preferSave[0] }, "application/json")) { uri ->
         if (uri != null) scope.launch {
             val ok = withContext(Dispatchers.IO) {
                 runCatching {
@@ -45,7 +48,7 @@ internal fun BackupTab(ctx: Context) {
         }
     }
     // Same, but with playlists and logins: for the second device (contains passwords, keep the file private)
-    val saveAsFull = androidx.activity.compose.rememberLauncherForActivityResult(ChooserCreateDocument("application/json")) { uri ->
+    val saveAsFull = androidx.activity.compose.rememberLauncherForActivityResult(ChooserCreateDocument({ preferFull[0] }, "application/json")) { uri ->
         if (uri != null) scope.launch {
             val ok = withContext(Dispatchers.IO) {
                 runCatching {
@@ -56,7 +59,7 @@ internal fun BackupTab(ctx: Context) {
             backupMsg = if (ok) "Sicherung gespeichert." else "Sicherung fehlgeschlagen."
         }
     }
-    val loadFrom = androidx.activity.compose.rememberLauncherForActivityResult(ChooserOpenDocument()) { uri ->
+    val loadFrom = androidx.activity.compose.rememberLauncherForActivityResult(ChooserOpenDocument { preferLoad[0] }) { uri ->
         if (uri != null) scope.launch {
             val n = withContext(Dispatchers.IO) {
                 runCatching {
@@ -69,6 +72,7 @@ internal fun BackupTab(ctx: Context) {
     }
 
     SectionTitle("Create backup")
+    FileExplorerRow(ctx)
     Hint("Choose what the backup contains. Everything is on by default.")
     ToggleRow("Favorites and lists", null, SyncLogic.Category.FAVORITES in chosen) { chosen = BackupSelectLogic.toggle(chosen, SyncLogic.Category.FAVORITES) }
     ToggleRow("History and continue watching", null, SyncLogic.Category.HISTORY in chosen) { chosen = BackupSelectLogic.toggle(chosen, SyncLogic.Category.HISTORY) }
@@ -81,12 +85,10 @@ internal fun BackupTab(ctx: Context) {
             }
         }
         PillButton("Sicherung speichern unter …") {
-            try { saveAs.launch("ipvio_backup.json") }
-            catch (e: Exception) { backupMsg = noPicker }
+            launchPicker(preferSave, FileExplorerPref.pkg(ctx) != null, FileExplorerPref.failMessage(), { backupMsg = it }, { saveAs.launch("ipvio_backup.json") }, noPicker)
         }
         PillButton("Sicherung mit Playlists speichern …") {
-            try { saveAsFull.launch("ipvio_backup_full.json") }
-            catch (e: Exception) { backupMsg = "This device has no file picker. Use the Wi-Fi transfer below." }
+            launchPicker(preferFull, FileExplorerPref.pkg(ctx) != null, FileExplorerPref.failMessage(), { backupMsg = it }, { saveAsFull.launch("ipvio_backup_full.json") }, "This device has no file picker. Use the Wi-Fi transfer below.")
         }
     }
     if (drive) PillRow {
@@ -115,8 +117,7 @@ internal fun BackupTab(ctx: Context) {
             }
         }
         ConfirmPill("Sicherung aus Datei laden …") {
-            try { loadFrom.launch(arrayOf("*/*")) }
-            catch (e: Exception) { backupMsg = "This device has no file picker. Use the Wi-Fi transfer below, or the Restore backup button for a backup made here." }
+            launchPicker(preferLoad, FileExplorerPref.pkg(ctx) != null, FileExplorerPref.failMessage(), { backupMsg = it }, { loadFrom.launch(arrayOf("*/*")) }, "This device has no file picker. Use the Wi-Fi transfer below, or the Restore backup button for a backup made here.")
         }
     }
     if (drive) PillRow {

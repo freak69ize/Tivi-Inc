@@ -473,7 +473,8 @@ object Devine {
 /** Settings > Movies. Same rows as the other settings pages. */
 @Composable
 fun DevineSettingsPage(ctx: Context) {
-    val pick = rememberLauncherForActivityResult(ChooserOpenDocumentTree()) { uri ->
+    val prefer = remember { booleanArrayOf(true) }
+    val pick = rememberLauncherForActivityResult(ChooserOpenDocumentTree { prefer[0] }) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
         if (Devine.folders.any { it.uri == uri.toString() }) {
             AppToast.show(ctx, "That folder is already added.")
@@ -494,12 +495,11 @@ fun DevineSettingsPage(ctx: Context) {
         SmallPill("Reset") { Devine.resetSidebarName(ctx); side = Devine.DEFAULT_NAME }
     }
     SectionTitle("Folders")
+    FileExplorerRow(ctx)
     Hint("Add as many folders as you want from an SD card, USB drive or other external storage. Each folder is its own row on the External page, titled with the folder name. The arrows move that row up or down. Posters are a frame from five minutes into the video.")
     PillRow {
         PillButton("Add a folder", icon = AIcon.Plus) {
-            runCatching { pick.launch(null) }.onFailure {
-                AppToast.show(ctx, "This device has no folder picker.")
-            }
+            launchPicker(prefer, FileExplorerPref.pkg(ctx) != null, FileExplorerPref.failMessage(), { AppToast.show(ctx, it) }, { pick.launch(null) }, "This device has no folder picker.")
         }
     }
     val list = Devine.folders
