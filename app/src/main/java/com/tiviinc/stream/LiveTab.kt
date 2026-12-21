@@ -993,7 +993,7 @@ private fun LiveHome(live: List<Item>, genres: Map<String, List<Item>>, favs: Li
                     itemsIndexed(r.second, key = { i, c -> c.id + "#" + i }, contentType = { _, _ -> "ch" }) { i, c ->
                         // W-009: in "Recently watched" a long OK removes the channel from the history (e.g. adult channels)
                         val onLong: (() -> Unit)? = if (r.second === recent) ({ removeRecent(ctx, c) }) else null
-                        LiveCard(c, { onOpen(c, r.second) }, Modifier.width(260.dp).then(if (ri == 0 && i == 0) Modifier.focusRequester(firstReq) else Modifier), onLong)
+                        LiveCard(c, { onOpen(c, r.second) }, Modifier.width(260.dp).then(if (ri == 0 && i == 0) Modifier.focusRequester(firstReq) else Modifier), onLong, corner = 12.dp)
                     }
                 }
             }

@@ -266,17 +266,17 @@ fun PosterCard(
 }
 
 @Composable
-fun LiveCard(item: Item, onClick: () -> Unit, modifier: Modifier = Modifier, onLong: (() -> Unit)? = null, nowTitle: String? = null, progress: Float? = null) {
+fun LiveCard(item: Item, onClick: () -> Unit, modifier: Modifier = Modifier, onLong: (() -> Unit)? = null, nowTitle: String? = null, progress: Float? = null, corner: Dp = DS.RadiusCard) {
     val ctx = LocalContext.current
     var f by remember { mutableStateOf(false) }
     val s by animateFloatAsState(if (f) focusScale(1.08f) else 1f, focusTween(), label = "live")
     val border = animateColorAsState(if (f) DS.FocusFill else Color.Transparent, focusTween(), label = "lborder")   // T-096: read in the draw phase; T-113: white
-    val shape = RoundedCornerShape(DS.RadiusCard)
+    val shape = RoundedCornerShape(corner)
     Column(
         modifier.focusZoom { s }
             .focusGlow(f, shape)
             .clip(shape).background(Surf)
-            .drawnBorder(DS.PictureFocusBorder, DS.RadiusCard) { border.value }
+            .drawnBorder(DS.PictureFocusBorder, corner) { border.value }
             .onFocusChanged { f = it.isFocused }
             // Long OK: toggles the favorite, unless the row gives its own action (e.g. remove from "Recently watched")
             .favKeys { if (onLong != null) onLong() else Library.toggleFav(ctx, item.id) }
