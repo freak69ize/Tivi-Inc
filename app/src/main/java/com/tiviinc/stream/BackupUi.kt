@@ -33,7 +33,7 @@ internal fun BackupTab(ctx: Context) {
     val noPicker = "This device has no file picker. Use \"Create backup\" instead."
 
     // Save to a freely chosen place (Google Drive, Downloads, USB ...) or load from there
-    val saveAs = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.CreateDocument("application/json")) { uri ->
+    val saveAs = androidx.activity.compose.rememberLauncherForActivityResult(ChooserCreateDocument("application/json")) { uri ->
         if (uri != null) scope.launch {
             val ok = withContext(Dispatchers.IO) {
                 runCatching {
@@ -45,7 +45,7 @@ internal fun BackupTab(ctx: Context) {
         }
     }
     // Same, but with playlists and logins: for the second device (contains passwords, keep the file private)
-    val saveAsFull = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.CreateDocument("application/json")) { uri ->
+    val saveAsFull = androidx.activity.compose.rememberLauncherForActivityResult(ChooserCreateDocument("application/json")) { uri ->
         if (uri != null) scope.launch {
             val ok = withContext(Dispatchers.IO) {
                 runCatching {
@@ -56,7 +56,7 @@ internal fun BackupTab(ctx: Context) {
             backupMsg = if (ok) "Sicherung gespeichert." else "Sicherung fehlgeschlagen."
         }
     }
-    val loadFrom = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { uri ->
+    val loadFrom = androidx.activity.compose.rememberLauncherForActivityResult(ChooserOpenDocument()) { uri ->
         if (uri != null) scope.launch {
             val n = withContext(Dispatchers.IO) {
                 runCatching {

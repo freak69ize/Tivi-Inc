@@ -7,7 +7,6 @@ import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.provider.DocumentsContract
 import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -474,7 +473,7 @@ object Devine {
 /** Settings > Movies. Same rows as the other settings pages. */
 @Composable
 fun DevineSettingsPage(ctx: Context) {
-    val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+    val pick = rememberLauncherForActivityResult(ChooserOpenDocumentTree()) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
         if (Devine.folders.any { it.uri == uri.toString() }) {
             AppToast.show(ctx, "That folder is already added.")
