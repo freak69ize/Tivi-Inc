@@ -33,7 +33,6 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.text.font.FontStyle
@@ -41,13 +40,17 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
+import android.graphics.ImageDecoder
+import android.os.Build
+import android.widget.ImageView
 import kotlinx.coroutines.delay
 import java.text.NumberFormat
 import java.util.Locale
 
 /**
  * Loading screen when adding a playlist – deliberately kept calm:
- * dark background, the emblem fades in and turns very slowly (T-137), beside it the wordmark, below them the
+ * dark background, the animated mark centered, the wordmark under it, below them the
  * counts of channels, movies and series and a fine progress line.
  * If the server knows the size, the line shows the exact state, otherwise a soft light streak glides slowly through.
  * With "Motion: off" everything stays still. If it takes very long: a hint (from 15 min). The quotes (from 5 min) and the sayings
@@ -59,7 +62,6 @@ fun PlaylistLoadingOverlay() {
     PlaylistStore.contentAsk?.let { ContentPicker(it); return }
     val moving = Look.motion > 0
     // T-310: no transition with "Motion: off"; on a weak device one step per second instead of every frame
-    val spinP = rememberLoopPhase(12000, stepMs = LoopAnimLogic.BAR_STEP_MS)
     val sweepP = rememberLoopPhase(2400, stepMs = LoopAnimLogic.BAR_STEP_MS)
     val sweep = -0.3f + 1.35f * sweepP.value
     val enter = remember { Animatable(0f) }
@@ -113,11 +115,10 @@ fun PlaylistLoadingOverlay() {
                 .padding(horizontal = DS.PageX),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            // T-137: the emblem turns slowly (still with Motion: off), the wordmark stays beside it
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(24.dp)) {
-                BrandMark(Modifier.size(96.dp).graphicsLayer { rotationZ = if (moving) spinP.value * 360f else 0f })
-                BrandWordmark(Modifier.height(34.dp))
-            }
+            // The animated mark plays as recorded. No extra spin. The wordmark stays under it.
+            UpdateLogoGif(Modifier.size(280.dp))
+            Spacer(Modifier.height(16.dp))
+            BrandWordmark(Modifier.height(34.dp))
             Spacer(Modifier.height(40.dp))
             Text("Playlist wird geladen", color = Color.White.copy(alpha = 0.92f), fontSize = DS.TextSection, fontWeight = FontWeight.Medium, letterSpacing = 0.4.sp)
             Spacer(Modifier.height(8.dp))
@@ -345,6 +346,75 @@ internal fun LangTile(code: String, count: String, checked: Boolean, onClick: ()
 private fun mb(b: Long): String =
     if (b < 1_048_576) String.format(Locale.getDefault(), "%d KB", b / 1024)
     else String.format(Locale.getDefault(), "%.1f MB", b / 1_048_576.0)
+
+/** Animated TI mark on the playlist update screen. Plays the GIF's own frames. No extra motion. */
+@Composable
+private fun UpdateLogoGif(modifier: Modifier = Modifier) {
+    AndroidView(
+        modifier = modifier,
+        factory = { ctx ->
+            ImageView(ctx).apply {
+                scaleType = ImageView.ScaleType.FIT_CENTER
+                setBackgroundColor(android.graphics.Color.TRANSPARENT)
+                val drawable = runCatching { updateLogoDrawable(ctx) }.getOrNull()
+                if (drawable != null) {
+                    if (drawable is GifMovieDrawable) setLayerType(android.view.View.LAYER_TYPE_SOFTWARE, null)
+                    setImageDrawable(drawable)
+                    (drawable as? android.graphics.drawable.Animatable)?.start()
+                }
+            }
+        },
+        update = { view ->
+            val running = view.drawable as? android.graphics.drawable.Animatable ?: return@AndroidView
+            if (!running.isRunning) running.start()
+        }
+    )
+}
+
+private fun updateLogoDrawable(ctx: android.content.Context): android.graphics.drawable.Drawable {
+    if (Build.VERSION.SDK_INT >= 28) {
+        val src = ImageDecoder.createSource(ctx.resources, R.raw.ti_logo)
+        return ImageDecoder.decodeDrawable(src)
+    }
+    return GifMovieDrawable(ctx, R.raw.ti_logo)
+}
+
+/** GIF playback for devices older than Android 9. Draws the file's frames on their own timing. */
+private class GifMovieDrawable(ctx: android.content.Context, resId: Int) : android.graphics.drawable.Drawable(), android.graphics.drawable.Animatable {
+    private val movie: android.graphics.Movie
+    private var start = 0L
+    private var running = false
+
+    init {
+        val bytes = ctx.resources.openRawResource(resId).use { it.readBytes() }
+        movie = android.graphics.Movie.decodeByteArray(bytes, 0, bytes.size)
+    }
+
+    override fun draw(canvas: android.graphics.Canvas) {
+        val widthPx = movie.width().coerceAtLeast(1)
+        val heightPx = movie.height().coerceAtLeast(1)
+        val now = android.os.SystemClock.uptimeMillis()
+        if (start == 0L) start = now
+        val dur = movie.duration().takeIf { it > 0 } ?: 1000
+        if (running) movie.setTime(((now - start) % dur).toInt())
+        val b = bounds
+        val scale = minOf(b.width().toFloat() / widthPx, b.height().toFloat() / heightPx)
+        canvas.save()
+        canvas.translate(b.left + (b.width() - widthPx * scale) / 2f, b.top + (b.height() - heightPx * scale) / 2f)
+        canvas.scale(scale, scale)
+        movie.draw(canvas, 0f, 0f)
+        canvas.restore()
+        if (running) invalidateSelf()
+    }
+
+    override fun setAlpha(alpha: Int) {}
+    override fun setColorFilter(colorFilter: android.graphics.ColorFilter?) {}
+    @Suppress("OVERRIDE_DEPRECATION")
+    override fun getOpacity(): Int = android.graphics.PixelFormat.TRANSLUCENT
+    override fun start() { running = true; start = 0L; invalidateSelf() }
+    override fun stop() { running = false }
+    override fun isRunning(): Boolean = running
+}
 
 /**
  * T-100: live status of a playlist load inside the settings (Settings > Playlists and Settings > Diagnostics). "Reload"
