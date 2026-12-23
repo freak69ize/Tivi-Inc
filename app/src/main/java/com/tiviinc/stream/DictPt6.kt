@@ -40,7 +40,7 @@ Boomer Mode jetzt starten¦Start Boomer Mode now
 Die App wechselt sofort zur einfachen Oberfläche. Stelle vorher alles ein. Zurück zur normalen App: Zurück-Taste 10 Sekunden halten, dann PIN.¦The app switches to the simple screen right away. Set everything up first. Back to the normal app: hold the Back button for 10 seconds, then enter the PIN.
 Automatischer Start nach dem Einschalten: bereit¦Automatic start after power-on: ready
 Automatischer Start: Berechtigung „Über anderen Apps einblenden“ fehlt¦Automatic start: the permission “Display over other apps” is missing
-Im Boomer Mode öffnet sich IPVIO Stream von selbst, sobald der Fernseher oder die Box eingeschaltet wird. Manche Geräte (z. B. einzelne Fire-TV-Modelle) blockieren das trotzdem.¦In Boomer Mode, IPVIO Stream opens by itself as soon as the TV or box is switched on. Some devices (e.g. certain Fire TV models) block this anyway.
+Im Boomer Mode öffnet sich Tivi-Inc von selbst, sobald der Fernseher oder die Box eingeschaltet wird. Manche Geräte (z. B. einzelne Fire-TV-Modelle) blockieren das trotzdem.¦In Boomer Mode, Tivi-Inc opens by itself as soon as the TV or box is switched on. Some devices (e.g. certain Fire TV models) block this anyway.
 Was der Bildschirm zeigt¦What the screen shows
 Schalte Reihen ein oder aus und schiebe sie mit „Hoch“ und „Runter“. Reihen ohne Inhalt bleiben automatisch versteckt.¦Switch rows on or off and move them with “Up” and “Down”. Rows without content stay hidden automatically.
 Sender auswählen¦Selecionar canal
@@ -185,7 +185,7 @@ Es werden nicht alle Treffer angezeigt. Grenze die Suche genauer ein – „Alle
 Alle Einstellungen gehen auf die Standardwerte zurück. Playlists, Favoriten, Verlauf und Fortsetzen-Positionen bleiben erhalten. Das lässt sich nicht rückgängig machen.¦Todos los ajustes vuelven a sus valores predeterminados. Se conservan las listas, favoritos, historial y posiciones para continuar. Esta acción no se puede deshacer.
 Alle Einstellungen wurden zurückgesetzt.¦Todos los ajustes se han restablecido.
 Senderzeilen¦Filas de canales
-Gleicht Favoriten, Verlauf und Einstellungen zwischen deinen Geräten ab. Die App legt in deinem Google Drive den Ordner „IPVIO Stream Sync“ an und sieht nur diesen Ordner, sonst nichts.¦Syncs favorites, history and settings between your devices. The app creates the folder "IPVIO Stream Sync" in your Google Drive and only sees this folder, nothing else.
+Gleicht Favoriten, Verlauf und Einstellungen zwischen deinen Geräten ab. Die App legt in deinem Google Drive den Ordner „Tivi-Inc Sync“ an und sieht nur diesen Ordner, sonst nichts.¦Syncs favorites, history and settings between your devices. The app creates the folder "Tivi-Inc Sync" in your Google Drive and only sees this folder, nothing else.
 Playlists und API-Schlüssel mitsichern¦Also back up playlists and API keys
 Verschlüsselt mit deinem Sync-Passwort. Ohne das Passwort kann niemand sie lesen, auch Google nicht.¦Encrypted with your sync password. Without the password nobody can read them, not even Google.
 Sync-Passwort (mindestens 8 Zeichen)¦Sync password (at least 8 characters)

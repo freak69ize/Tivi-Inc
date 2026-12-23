@@ -21,7 +21,7 @@ import java.net.URLEncoder
  * Device sync over Google Drive (W-010, based on the Drive backup of 1.1). Optional.
  *
  * Sign-in like on other TV apps: the TV shows a code, the user confirms it on the phone (google.com/device);
- * this also works on Fire TV without Google services. Storage is the folder "IPVIO Stream Sync" in the user's Drive
+ * this also works on Fire TV without Google services. Storage is the folder "Tivi-Inc Sync" in the user's Drive
  * (scope drive.file: the app only sees the folder and files it created itself, nothing else; the hidden app folder
  * "drive.appdata" is refused by Google in the TV sign-in with "invalid_scope"). Every device writes only its own file
  * (see [DriveLogic.fileName]), so no device overwrites another one. Restoring is always a manual step in the UI.
@@ -178,9 +178,7 @@ object DriveSync {
 
     /** Id of the app's folder in Drive; with [create] it is made when missing, otherwise null = no backup yet. */
     private fun folder(c: Context, t: String, create: Boolean): String? {
-        val q = URLEncoder.encode(DriveLogic.folderQuery(), "UTF-8")
-        val found = JSONObject(get(t, "$FILES?q=$q&orderBy=createdTime&pageSize=1&fields=files(id)"))
-            .optJSONArray("files")?.optJSONObject(0)?.optString("id")?.ifBlank { null }
+        val found = findFolder(t, DriveLogic.FOLDER_NAME) ?: findFolder(t, DriveLogic.OLD_FOLDER)
         if (found != null && DriveLogic.validDriveId(found)) return found
         if (!create) return null
         val meta = JSONObject().put("name", DriveLogic.FOLDER_NAME).put("mimeType", DriveLogic.FOLDER_MIME)
@@ -192,6 +190,13 @@ object DriveSync {
         }
         if (!DriveLogic.validDriveId(id)) throw DriveException(Reason.GOOGLE, 0, "folder id")
         return id
+    }
+
+    private fun findFolder(t: String, name: String): String? {
+        val q = URLEncoder.encode(DriveLogic.folderQuery(name), "UTF-8")
+        val id = JSONObject(get(t, "$FILES?q=$q&orderBy=createdTime&pageSize=1&fields=files(id)"))
+            .optJSONArray("files")?.optJSONObject(0)?.optString("id")?.ifBlank { null }
+        return id?.takeIf { DriveLogic.validDriveId(it) }
     }
 
     /** A sync file in Drive. [deviceId] null = file without a device id in its name. */

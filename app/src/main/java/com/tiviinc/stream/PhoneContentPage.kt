@@ -195,7 +195,7 @@ langs();draw();summary();
         val js = JS.replace("__DATA__", dataJson(names, counts, langs, keep)).replace("__TEXTS__", texts)
             .replace("__CODE__", jsonString(code))
         return """<!doctype html><html lang="$langCode"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>IPVIO Stream</title><style>$CSS</style></head><body>
+<title>Tivi-Inc</title><style>$CSS</style></head><body>
 <div id="app" class="wrap"><h1>${t("Inhalte wählen", "Choose content")}</h1>
 <p class="sub">${t("Was angeschaltet ist, wird geladen. Tippe auf eine Gruppe, um sie an- oder auszuschalten.", "Groups that are on will be loaded. Tap a group to turn it on or off.")}</p>
 <div class="top"><input id="q" type="search" autocomplete="off" autocapitalize="off" enterkeyhint="search" placeholder="${t("Suchen, z. B. DE oder Kinder", "Search, e.g. DE or Kids")}" aria-label="${t("Suchen", "Search")}">
@@ -210,7 +210,7 @@ langs();draw();summary();
     /** Asks for the code when the page is opened without it (the QR code carries it). */
     fun codePage(langCode: String, t: (String, String) -> String): String =
         """<!doctype html><html lang="$langCode"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>IPVIO Stream</title><style>$CSS</style></head><body><div class="wrap"><h1>${t("Inhalte wählen", "Choose content")}</h1>
+<title>Tivi-Inc</title><style>$CSS</style></head><body><div class="wrap"><h1>${t("Inhalte wählen", "Choose content")}</h1>
 <p class="sub">${t("Gib den Code ein, den du auf dem Fernseher siehst.", "Enter the code you see on the TV.")}</p>
 <form method="get" action="/choose"><input name="code" type="tel" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="${t("Code vom Fernseher", "Code from the TV")}" required>
 <button class="go" type="submit">${t("Weiter", "Continue")}</button></form></div></body></html>"""

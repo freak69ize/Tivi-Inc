@@ -183,7 +183,7 @@ object RemoteLogic {
         return """<!doctype html><html lang="$lang"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#070b14">
 <meta name="color-scheme" content="dark light">
-<title>IPVIO Stream</title>
+<title>Tivi-Inc</title>
 <style>
 :root{--bg:#070b14;--bg2:#0d1322;--s1:rgba(255,255,255,.04);--s2:rgba(255,255,255,.07);--s3:rgba(255,255,255,.12);--line:rgba(255,255,255,.11);
 --tx:#f4f6fb;--soft:#aab4ca;--mute:#8590a8;--acc:#4ade80;--ink:#0b0f19;--focus:#fff;--warn:#ffb020;

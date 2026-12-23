@@ -37,7 +37,9 @@ object DriveLogic {
      * Visible folder in the user's Drive. The hidden app folder (scope drive.appdata) is refused by Google in the TV
      * sign-in ("invalid_scope"), so the app uses drive.file: it only sees the folder and files it created itself.
      */
-    const val FOLDER_NAME = "IPVIO Stream Sync"
+    const val FOLDER_NAME = "Tivi-Inc Sync"
+    /** Previous folder name. Still read so an existing Drive backup is not left behind. */
+    const val OLD_FOLDER = "IPVIO Stream Sync"
     const val FOLDER_MIME = "application/vnd.google-apps.folder"
 
     private val ID = Regex("^[A-Za-z0-9]{1,32}$")
@@ -84,7 +86,7 @@ object DriveLogic {
     fun validDriveId(id: String): Boolean = DRIVE_ID.matches(id)
 
     /** Drive queries: only fixed names and checked ids go into them, nothing typed by the user. */
-    fun folderQuery(): String = "name = '$FOLDER_NAME' and mimeType = '$FOLDER_MIME' and trashed = false"
+    fun folderQuery(name: String = FOLDER_NAME): String = "name = '$name' and mimeType = '$FOLDER_MIME' and trashed = false"
 
     fun listQuery(folderId: String): String {
         require(validDriveId(folderId)) { "bad folder id" }

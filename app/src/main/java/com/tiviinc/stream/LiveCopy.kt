@@ -16,7 +16,7 @@ import androidx.media3.exoplayer.ExoPlayer
  * channel. A zap, a quality switch, a rewind or a recording starts with `setMediaItem`, which removes the copy with the rest of the
  * playlist. Without a copy the app keeps its old path: `STATE_ENDED`, 800 ms, `LiveTimeshift.reconnect`.
  *
- * Idea after VesperTV `VideoPlayer.queueLiveCopy` / `liveStallCheck`; written for IPVIO's player.
+ * Idea after VesperTV `VideoPlayer.queueLiveCopy` / `liveStallCheck`; written for Tivi-Inc's player.
  *
  * @param channel what the screen shows right now (live, catch-up, portal address); read at the time of each decision.
  */

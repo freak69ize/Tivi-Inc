@@ -78,7 +78,7 @@ Speicher¦אחסון
 Cache, Verlauf, Fortsetzen¦מטמון, היסטוריה, המשך צפייה
 Diagnose¦אבחון
 Status und Fehlersuche¦מצב ופתרון תקלות
-Über IPVIO Stream¦אודות IPVIO Stream
+Über Tivi-Inc¦אודות Tivi-Inc
 Version, Quellen, Zurücksetzen¦גרסה, מקורות, איפוס
 Wirklich? OK zum Bestätigen¦בטוח? לחץ OK לאישור
 ‹ Zurück¦‹ חזרה
@@ -115,7 +115,7 @@ PIN entfernen¦הסר קוד PIN
 Mit einer PIN lässt sich der Schutz nur nach Eingabe der PIN ändern. Die Erkennung arbeitet mit Stichwörtern in Kategorie- und Titelnamen und ist kein vollständiger Filter. Beim Zurücksetzen aller Einstellungen bleibt die PIN erhalten.¦כשמוגדר קוד PIN, אפשר לשנות את ההגנה רק לאחר הזנת הקוד. הזיהוי מבוסס על מילות מפתח בשמות קטגוריות וכותרים ואינו מסנן מושלם. קוד ה-PIN נשמר גם באיפוס כל ההגדרות.
 Start¦בית
 Beim Einschalten des Geräts öffnen¦פתח בהפעלת המכשיר
-IPVIO Stream startet automatisch, sobald der Fernseher oder die Box hochgefahren ist.¦IPVIO Stream נפתחת אוטומטית מיד כשהטלוויזיה או הסטרימר סיימו לעלות.
+Tivi-Inc startet automatisch, sobald der Fernseher oder die Box hochgefahren ist.¦Tivi-Inc נפתחת אוטומטית מיד כשהטלוויזיה או הסטרימר סיימו לעלות.
 Berechtigung erteilt¦ההרשאה ניתנה
 Berechtigung „Über anderen Apps einblenden“ fehlt¦חסרה ההרשאה “הצגה מעל אפליקציות אחרות”
 Einstellung öffnen¦פתח הגדרה
@@ -201,7 +201,7 @@ Letzter Fehler¦שגיאה אחרונה
 Fehler seit Start¦שגיאות מאז ההפעלה
 Playlist neu laden¦טען מחדש פלייליסט
 Bericht kopieren¦העתק דוח
-IPVIO Diagnose¦אבחון IPVIO
+Tivi-Inc Diagnose¦אבחון Tivi-Inc
 Der Bericht enthält keine Adressen, Benutzernamen oder Passwörter. Er wird nur in die Zwischenablage kopiert und nirgendwohin gesendet.¦הדוח אינו כולל כתובות, שמות משתמש או סיסמאות. הוא מועתק ללוח בלבד ולא נשלח לשום מקום.
 Tonspur¦רצועת שמע
 Automatische Genres¦ז'אנרים אוטומטיים
@@ -239,8 +239,8 @@ noch nie¦אף פעם
 Nächste Aktualisierung:¦העדכון הבא:
 „Bei jedem Start“ lädt die Playlist bei jedem Öffnen der App. Die geplanten Varianten laufen auch im Hintergrund, solange das Gerät eingeschaltet und online ist, und holen verpasste Termine beim nächsten Start nach. „Nur von Hand“ nutzt immer den gespeicherten Stand; Neu laden geht jederzeit mit dem Knopf oben. Die Uhrzeit richtet sich nach deiner Zeitzone unter „Sprache & Region“.¦“בכל הפעלה” טוען את הפלייליסט בכל פתיחה של האפליקציה. האפשרויות המתוזמנות פועלות גם ברקע כשהמכשיר דלוק ומחובר, ומשלימות עדכונים שהוחמצו בהפעלה הבאה. “ידני בלבד” משתמש תמיד בעותק השמור; אפשר לטעון מחדש בכל עת בעזרת הכפתור שלמעלה. השעה פועלת לפי אזור הזמן שלך תחת “שפה ואזור”.
 Zugangsdaten werden nur auf diesem Gerät gespeichert und hier nicht angezeigt. Es ist immer eine Playlist aktiv. Mit „Aktivieren“ wechselst du die Liste.¦פרטי ההתחברות נשמרים רק במכשיר זה ואינם מוצגים כאן. תמיד פלייליסט אחד פעיל. השתמש ב“הפעל” כדי לעבור בין רשימות.
-IPVIO Stream · Version¦IPVIO Stream · גרסה
-IPVIO Stream ist ein Player und liefert selbst keine Inhalte. Nutze nur Quellen, für die du eine Berechtigung hast.¦IPVIO Stream היא נגן ואינה מספקת תוכן בעצמה. השתמש רק במקורות שאתה מורשה להשתמש בהם.
+Tivi-Inc · Version¦Tivi-Inc · גרסה
+Tivi-Inc ist ein Player und liefert selbst keine Inhalte. Nutze nur Quellen, für die du eine Berechtigung hast.¦Tivi-Inc היא נגן ואינה מספקת תוכן בעצמה. השתמש רק במקורות שאתה מורשה להשתמש בהם.
 Dieses Produkt verwendet die TMDB-API, wird aber nicht von TMDB unterstützt oder zertifiziert. Intro-Zeiten: TheIntroDB.¦מוצר זה משתמש ב-API של TMDB אך אינו מאושר או מוסמך על ידי TMDB. זמני פתיח: TheIntroDB.
 Systemeinstellungen der App¦הגדרות המערכת של האפליקציה
 Setzt Ansicht, Design, Menü, Player, Ton und Start auf die Standardwerte. Playlists, Favoriten, Verlauf und Fortsetzen-Positionen bleiben erhalten. Zwischenspeicher leerst du unter „Speicher“.¦מאפס לברירת מחדל את התצוגה, העיצוב, התפריט, הנגן, השמע וההפעלה. פלייליסטים, מועדפים, היסטוריה ומיקומי המשך צפייה נשמרים. את המטמון מנקים תחת “אחסון”.

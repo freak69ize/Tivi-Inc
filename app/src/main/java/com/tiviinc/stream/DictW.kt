@@ -188,7 +188,7 @@ Boomer Mode¦Tryb Boomer
 Das Portal hat die Anmeldung abgelehnt. Adresse und MAC-Adresse prüfen.¦Portal odrzucił logowanie. Sprawdź adres i adres MAC.
 Erstelle ein Backup, installiere die App neu und stelle das Backup wieder her.¦Utwórz kopię zapasową, zainstaluj aplikację ponownie i przywróć kopię.
 Hello, I'm Claude. If you enjoy using this project and want to help this wannabe developer keep building things (and occasionally understand what he's doing), feel free to support the project.¦Cześć, jestem Claude. Jeśli podoba ci się ten projekt i chcesz pomóc temu początkującemu programiście dalej tworzyć (i czasem rozumieć, co robi), rozważ wsparcie projektu.
-IPVIO Stream is free, ad-free and open source (GPL-3.0). Donations are voluntary and do not unlock any features.¦IPVIO Stream jest darmowy, bez reklam i open source (GPL-3.0). Darowizny są dobrowolne i nie odblokowują żadnych funkcji.
+Tivi-Inc is free, ad-free and open source (GPL-3.0). Donations are voluntary and do not unlock any features.¦Tivi-Inc jest darmowy, bez reklam i open source (GPL-3.0). Darowizny są dobrowolne i nie odblokowują żadnych funkcji.
 There are no live channels. If there should be some, check Settings > Playlists: the content mode of this playlist may be set to movies & series only.¦Brak kanałów na żywo. Jeśli powinny być, sprawdź Ustawienia > Playlisty: tryb treści tej playlisty może być ustawiony tylko na filmy i seriale.
 """
 

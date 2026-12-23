@@ -18,6 +18,6 @@ Viele Sender sind leiser gemischt als YouTube oder Netflix (Fernsehnorm −23 LU
  dp breit). Standard ist 85 %: mehr Inhalt, Elemente bleiben gut lesbar. „Automatisch“ vergrößert die App auf sehr breiten Bildschirmen.¦ dp רוחב). ברירת המחדל היא 85%: יותר תוכן, והרכיבים נשארים קריאים. “אוטומטי” מגדיל את האפליקציה על מסכים רחבים מאוד.
 Zuletzt aktualisiert: ¦עודכן לאחרונה: 
 Nächste Aktualisierung: ¦העדכון הבא: 
-IPVIO Stream · Version ¦IPVIO Stream · גרסה 
+Tivi-Inc · Version ¦Tivi-Inc · גרסה 
 Wiedergabe: ¦הפעלה: 
 """

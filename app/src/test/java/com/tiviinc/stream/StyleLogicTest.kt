@@ -84,7 +84,7 @@ class StyleLogicTest {
     }
 
     @Test fun handTunedSettings_showUpWhenGoingBackToIpvio() {
-        // menu on the right, labels on, classic home: picking IPVIO resets them and says so
+        // menu on the right, labels on, classic home: picking Tivi-Inc resets them and says so
         val current = StyleLogic.Values(bg = 0, menuPos = 1, menuLabels = true, homeClassic = true)
         assertEquals(
             listOf(StyleLogic.Setting.BACKGROUND, StyleLogic.Setting.MENU_POSITION, StyleLogic.Setting.MENU_LABELS, StyleLogic.Setting.HOME),

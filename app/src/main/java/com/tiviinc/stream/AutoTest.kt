@@ -297,7 +297,7 @@ object AutoTest {
         delay(1_500)
         val fmt = java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.US)
         for ((at, msg) in Diag.history) if (at >= from) extra += fmt.format(java.util.Date(at)) + "  " + msg
-        val text = AutoTestLogic.report("IPVIO Stream automatic device test, phase $phase", checks, extra)
+        val text = AutoTestLogic.report("Tivi-Inc automatic device test, phase $phase", checks, extra)
         withContext(Dispatchers.IO) {
             out(c, "autotest-$phase.txt", text, append = false)
             out(c, "autotest-$phase.done", if (checks.all { it.ok }) "PASS" else "FAIL", append = false)

@@ -5,7 +5,7 @@ import android.content.SharedPreferences
 import com.tiviinc.stream.DiscoverPrefsLogic as L
 
 /**
- * T-275b: settings and profile of IPVIO Discover, stored per profile in `ipvio_discover` through [Profiles.sp]
+ * T-275b: settings and profile of Tivi-Inc Discover, stored per profile in `ipvio_discover` through [Profiles.sp]
  * (decision D1; profile 0 uses the plain name, other profiles the `_p<ID>` suffix). New file, no existing key changed.
  * Rules and formats are in [DiscoverPrefsLogic]. Not called anywhere yet (Settings group T-275d, screen T-275f).
  *

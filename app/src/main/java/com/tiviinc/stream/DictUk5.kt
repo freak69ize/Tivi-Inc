@@ -379,7 +379,7 @@ Schlüssel ungültig¦Ключ недійсний
 Keine Verbindung¦Немає зв’язку
 Die Schlüssel bleiben nur auf diesem Gerät. Nach dem Eintragen die App einmal neu starten, damit alle Bereiche die Infos laden. Intro- und Abspann-Zeiten kommen von TheIntroDB und brauchen keinen Schlüssel.¦Ключі зберігаються лише на цьому пристрої. Після введення перезапусти застосунок, щоб усі розділи завантажили інформацію. Час інтро і титрів надходить від TheIntroDB і ключа не потребує.
 Dieses Produkt verwendet die TMDB-API, wird aber nicht von TMDB unterstützt oder zertifiziert. Wertungen: OMDb. Intro-Zeiten: TheIntroDB.¦Цей продукт використовує API TMDB, але не підтримується й не сертифікований TMDB. Оцінки: OMDb. Час інтро: TheIntroDB.
-IPVIO Stream ist freie Software unter der GNU General Public License v3 (GPL-3.0). Verwendete Bibliotheken: AndroidX/Jetpack Compose, Media3 (Apache 2.0), OkHttp, Coil (Apache 2.0), Jellyfin FFmpeg-Decoder (GPL-3.0), Schriften Outfit und Inter (SIL Open Font License).¦IPVIO Stream – це вільне програмне забезпечення за ліцензією GNU General Public License v3 (GPL-3.0). Використані бібліотеки: AndroidX/Jetpack Compose, Media3 (Apache 2.0), OkHttp, Coil (Apache 2.0), декодер Jellyfin FFmpeg (GPL-3.0), шрифти Outfit і Inter (SIL Open Font License).
+Tivi-Inc ist freie Software unter der GNU General Public License v3 (GPL-3.0). Verwendete Bibliotheken: AndroidX/Jetpack Compose, Media3 (Apache 2.0), OkHttp, Coil (Apache 2.0), Jellyfin FFmpeg-Decoder (GPL-3.0), Schriften Outfit und Inter (SIL Open Font License).¦Tivi-Inc – це вільне програмне забезпечення за ліцензією GNU General Public License v3 (GPL-3.0). Використані бібліотеки: AndroidX/Jetpack Compose, Media3 (Apache 2.0), OkHttp, Coil (Apache 2.0), декодер Jellyfin FFmpeg (GPL-3.0), шрифти Outfit і Inter (SIL Open Font License).
 Automatische Genres brauchen einen TMDB-Schlüssel (Einstellungen > API-Schlüssel).¦Автоматичним жанрам потрібен ключ TMDB (Налаштування > API-ключі).
 Tipp: Unter Einstellungen > API-Schlüssel einen eigenen TMDB-Schlüssel eintragen, dann erscheinen hier Beschreibung, Cover und Bewertungen.¦Порада: у Налаштування > API-ключі внеси свій ключ TMDB, тоді тут з’являться опис, обкладинка й оцінки.
 Zugang wird geprüft …¦Перевірка доступу …
@@ -499,7 +499,7 @@ Auf dem Handy im Querformat¦На телефоні в альбомній орі�
 Die App ist für den Fernseher gebaut und wirkt quer am besten. Aus: dreht mit dem Gerät. Im Player: Tippen zeigt die Steuerung, Doppeltippen links/rechts spult, in der Mitte Pause.¦Застосунок створено для телевізора, і він найкраще виглядає в альбомній орієнтації. Вимк.: повертається разом із пристроєм. У плеєрі: дотик показує керування, подвійний дотик ліворуч/праворуч перемотує, посередині – пауза.
 Oder mit der Handy-Kamera scannen¦Або відскануй камерою телефону
 QR-Code scannen¦Відскануй QR-код
-Unterstütze IPVIO Stream¦Підтримай IPVIO Stream
+Unterstütze Tivi-Inc¦Підтримай Tivi-Inc
 Raster & Ansicht¦Сітка та вигляд
 American Football¦Американський футбол
 Basketball¦Баскетбол
@@ -528,14 +528,14 @@ Dein Anbieter erlaubt vermutlich nur eine Verbindung gleichzeitig. Frage nach ei
 Die Verbindung ist zu langsam oder wurde abgelehnt. Ein Sender in niedrigerer Qualität hilft oft.¦З’єднання занадто повільне або відхилене. Часто допомагає канал у нижчій якості.
 Dein Gerät schafft zwei Videos gleichzeitig nicht. Wähle für beide Bilder SD-Sender.¦Пристрій не тягне два відео одночасно. Обери для обох зображень канали SD.
 Probiere einen anderen Sender oder eine niedrigere Qualität.¦Спробуй інший канал або нижчу якість.
-Schon ein anderes Gerät mit IPVIO Stream? Spiele die Sicherung ein: Playlists, Zugangsdaten, Verlauf, Favoriten und Einstellungen sind danach sofort da.¦Уже є інший пристрій з IPVIO Stream? Відтвори резервну копію: плейлисти, дані для входу, історія, улюблене й налаштування одразу будуть на місці.
+Schon ein anderes Gerät mit Tivi-Inc? Spiele die Sicherung ein: Playlists, Zugangsdaten, Verlauf, Favoriten und Einstellungen sind danach sofort da.¦Уже є інший пристрій з Tivi-Inc? Відтвори резервну копію: плейлисти, дані для входу, історія, улюблене й налаштування одразу будуть на місці.
 Sicherung von anderem Gerät einspielen¦Відновити резервну копію з іншого пристрою
 Auf diesem Gerät gibt es keine Dateiauswahl. Spiele die Sicherung über die Handy-Seite rechts ein.¦На цьому пристрої немає вибору файлів. Відтвори резервну копію через сторінку телефону праворуч.
 Sicherung mit Playlists speichern …¦Зберегти резервну копію з плейлистами …
 Auf diesem Gerät gibt es keine Dateiauswahl. Nutze die Übertragung im WLAN.¦На цьому пристрої немає вибору файлів. Скористайся передачею через Wi‑Fi.
 Gesichert werden Einstellungen, Favoriten, Verlauf, Weiterschauen und Profile. Playlists und Zugangsdaten sind nur in „Sicherung mit Playlists“ enthalten (die Datei enthält Passwörter, gib sie nicht weiter). Beim Wiederherstellen startet die App neu. Auf einem neuen Gerät geht das gleich beim Hinzufügen der ersten Playlist.¦Зберігаються налаштування, улюблене, історія, «Продовжити перегляд» і профілі. Плейлисти й дані для входу є лише в «Резервна копія з плейлистами» (файл містить паролі, не передавай його іншим). Під час відновлення застосунок перезапускається. На новому пристрої це можна зробити одразу під час додавання першого плейлиста.
 Wichtig zu wissen¦Важливо знати
-IPVIO Stream ist nur ein Abspielgerät. Die App liefert selbst keine Sender, Filme, Serien und keine Playlist. Den Link oder die Zugangsdaten bekommst du von deinem IPTV-Anbieter oder aus deiner eigenen Quelle. Wir können dir keinen Link nennen.¦IPVIO Stream – це лише програвач. Застосунок сам не надає каналів, фільмів, серіалів і плейлистів. Посилання або дані для входу ти отримуєш від свого IPTV-провайдера чи з власного джерела. Ми не можемо назвати тобі посилання.
+Tivi-Inc ist nur ein Abspielgerät. Die App liefert selbst keine Sender, Filme, Serien und keine Playlist. Den Link oder die Zugangsdaten bekommst du von deinem IPTV-Anbieter oder aus deiner eigenen Quelle. Wir können dir keinen Link nennen.¦Tivi-Inc – це лише програвач. Застосунок сам не надає каналів, фільмів, серіалів і плейлистів. Посилання або дані для входу ти отримуєш від свого IPTV-провайдера чи з власного джерела. Ми не можемо назвати тобі посилання.
 OK = groß¦OK = великий
 Handy und dieses Gerät müssen im selben WLAN sein. Halte die Kamera auf das Bild. Es klappt auch aus einiger Entfernung.¦Телефон і цей пристрій мають бути в одній мережі Wi‑Fi. Наведи камеру на зображення. Працює й з відстані.
 Oder Adresse im Browser eintippen:¦Або введи адресу в браузері:

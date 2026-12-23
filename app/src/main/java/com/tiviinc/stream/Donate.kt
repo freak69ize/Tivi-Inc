@@ -28,7 +28,7 @@ object Donate {
 internal fun DonateSection(ctx: Context) {
     SectionTitle("Spende")
     Hint("Hello, I'm Claude. If you enjoy using this project and want to help this wannabe developer keep building things (and occasionally understand what he's doing), feel free to support the project.")
-    Hint("IPVIO Stream is free, ad-free and open source (GPL-3.0). Donations are voluntary and do not unlock any features.")
+    Hint("Tivi-Inc is free, ad-free and open source (GPL-3.0). Donations are voluntary and do not unlock any features.")
     val touch = isTouch()
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
         QrImage(Donate.URL, 160.dp)

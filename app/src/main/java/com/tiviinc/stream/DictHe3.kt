@@ -65,7 +65,7 @@ keine¦ללא
 Installiert¦מותקן
 Oder vom Handy senden (gleiches WLAN):¦או שלח מהטלפון (אותה רשת Wi-Fi):
 Bitte mit dem Internet verbinden¦יש להתחבר לאינטרנט
-So schaltest du IPVIO Stream frei – ohne etwas am Fernseher zu tippen:¦איך לפתוח את IPVIO Stream בלי להקליד דבר בטלוויזיה:
+So schaltest du Tivi-Inc frei – ohne etwas am Fernseher zu tippen:¦איך לפתוח את Tivi-Inc בלי להקליד דבר בטלוויזיה:
 1.  Öffne auf deinem Handy diese Adresse:¦1.  פתח את הכתובת הזו בטלפון:
 3.  Dieser Bildschirm schaltet sich danach automatisch frei.¦3.  המסך הזה ייפתח אוטומטית לאחר מכן.
 Prüfe …¦בודק …
@@ -130,7 +130,7 @@ Farbe 2 · Hervorhebung¦צבע 2 · הדגשה
 Farbe 2 · automatisch¦צבע 2 · אוטומטי
 Farbe 2 ist auf diesem Hintergrund schwer lesbar.¦צבע 2 קשה לקריאה על הרקע הזה.
 Farbe 1 färbt Knöpfe, Balken und markierte Flächen – die Schrift darauf wird automatisch hell oder dunkel, damit sie lesbar bleibt. Farbe 2 färbt Hervorhebungen, Rahmen und farbige Schrift. „Automatisch“ berechnet Farbe 2 passend zu Farbe 1.¦צבע 1 משמש לכפתורים, פסים ומשטחים נבחרים – הטקסט עליו הופך אוטומטית לבהיר או כהה כדי שיישאר קריא. צבע 2 משמש להדגשות, מסגרות וטקסט צבעוני. ״אוטומטי״ מחשב את צבע 2 בהתאם לצבע 1.
-IPVIO Navy¦IPVIO Navy
+Tivi-Inc Navy¦Tivi-Inc Navy
 Einfacher mit dem Handy¦קל יותר עם הטלפון
 Mit der Fernbedienung zu tippen ist mühsam. Schick die Zugangsdaten lieber vom Handy:¦הקלדה בשלט מייגעת. שלח את הפרטים מהטלפון במקום:
 Handy mit demselben WLAN verbinden wie dieses Gerät.¦חבר את הטלפון לאותה רשת Wi-Fi של המכשיר הזה.

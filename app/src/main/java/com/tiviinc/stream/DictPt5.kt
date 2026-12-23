@@ -110,7 +110,7 @@ Schlüssel ungültig¦Chave inválida
 Keine Verbindung¦Sem conexão
 Die Schlüssel bleiben nur auf diesem Gerät. Nach dem Eintragen die App einmal neu starten, damit alle Bereiche die Infos laden. Intro- und Abspann-Zeiten kommen von TheIntroDB und brauchen keinen Schlüssel.¦As chaves ficam salvas apenas neste aparelho. Reinicie o aplicativo após salvá-las para atualizar todos os dados. Tempos de introdução vêm do TheIntroDB e não precisam de chave.
 Dieses Produkt verwendet die TMDB-API, wird aber nicht von TMDB unterstützt oder zertifiziert. Wertungen: OMDb. Intro-Zeiten: TheIntroDB.¦Este produto utiliza a API do TMDB mas não é endossado ou certificado pelo TMDB. Notas: OMDb. Introduções: TheIntroDB.
-IPVIO Stream ist freie Software unter der GNU General Public License v3 (GPL-3.0). Verwendete Bibliotheken: AndroidX/Jetpack Compose, Media3 (Apache 2.0), OkHttp, Coil (Apache 2.0), Jellyfin FFmpeg-Decoder (GPL-3.0), Schriften Outfit und Inter (SIL Open Font License).¦O IPVIO Stream é um software livre sob a licença GNU GPL v3. Bibliotecas utilizadas: AndroidX/Jetpack Compose, Media3 (Apache 2.0), OkHttp, Coil, decodificador Jellyfin FFmpeg (GPL-3.0), fontes Outfit e Inter (SIL OFL).
+Tivi-Inc ist freie Software unter der GNU General Public License v3 (GPL-3.0). Verwendete Bibliotheken: AndroidX/Jetpack Compose, Media3 (Apache 2.0), OkHttp, Coil (Apache 2.0), Jellyfin FFmpeg-Decoder (GPL-3.0), Schriften Outfit und Inter (SIL Open Font License).¦O Tivi-Inc é um software livre sob a licença GNU GPL v3. Bibliotecas utilizadas: AndroidX/Jetpack Compose, Media3 (Apache 2.0), OkHttp, Coil, decodificador Jellyfin FFmpeg (GPL-3.0), fontes Outfit e Inter (SIL OFL).
 Automatische Genres brauchen einen TMDB-Schlüssel (Einstellungen > API-Schlüssel).¦Gêneros automáticos requerem uma chave TMDB (Configurações > Chaves de API).
 Tipp: Unter Einstellungen > API-Schlüssel einen eigenen TMDB-Schlüssel eintragen, dann erscheinen hier Beschreibung, Cover und Bewertungen.¦Dica: insira sua chave TMDB em Configurações > Chaves de API para exibir sinopse, capa e avaliações aqui.
 Zugang wird geprüft …¦Verificando dados de acesso …
@@ -239,7 +239,7 @@ Mit der Handy-Kamera scannen¦Escanear com a câmera do celular
 Folgen werden geladen …¦Carregando episódios …
 Die Folgen konnten nicht geladen werden. Verbindung oder Zugang prüfen.¦Não foi possível carregar os episódios. Verifique a conexão ou sua assinatura.
 Dieser QR-Code ist der PayPal-Link für meine Spende. Mit der Handy-Kamera scannen, dann öffnet sich PayPal.¦Este QR Code abre o link de doação no PayPal ao ser escaneado com o celular.
-Unterstütze IPVIO Stream¦Apoie o IPVIO Stream
+Unterstütze Tivi-Inc¦Apoie o Tivi-Inc
 Raster & Ansicht¦Grade e visualização
 American Football¦Futebol Americano
 Basketball¦Basquete
@@ -269,7 +269,7 @@ Dein Anbieter erlaubt vermutlich nur eine Verbindung gleichzeitig. Frage nach ei
 Die Verbindung ist zu langsam oder wurde abgelehnt. Ein Sender in niedrigerer Qualität hilft oft.¦A conexão está muito lenta ou foi recusada. Uma qualidade menor pode ajudar.
 Dein Gerät schafft zwei Videos gleichzeitig nicht. Wähle für beide Bilder SD-Sender.¦Seu aparelho não suporta dois vídeos simultâneos. Selecione canais em SD.
 Probiere einen anderen Sender oder eine niedrigere Qualität.¦Tente outro canal ou selecione uma resolução mais baixa.
-Schon ein anderes Gerät mit IPVIO Stream? Spiele die Sicherung ein: Playlists, Zugangsdaten, Verlauf, Favoriten und Einstellungen sind danach sofort da.¦Já usa em outro dispositivo? Restaure o backup: listas, favoritos e configurações voltam na hora.
+Schon ein anderes Gerät mit Tivi-Inc? Spiele die Sicherung ein: Playlists, Zugangsdaten, Verlauf, Favoriten und Einstellungen sind danach sofort da.¦Já usa em outro dispositivo? Restaure o backup: listas, favoritos e configurações voltam na hora.
 Sicherung von anderem Gerät einspielen¦Restaurar backup de outro aparelho
 Keine gültige Sicherung gefunden.¦Nenhum backup válido encontrado.
 Auf diesem Gerät gibt es keine Dateiauswahl. Spiele die Sicherung über die Handy-Seite rechts ein.¦Este aparelho não tem gerenciador de arquivos. Envie o backup pelo celular à direita.
@@ -277,7 +277,7 @@ Sicherung mit Playlists speichern …¦Salvar backup completo com listas …
 Auf diesem Gerät gibt es keine Dateiauswahl. Nutze die Übertragung im WLAN.¦Este aparelho não tem explorador de arquivos. Use a transferência via Wi-Fi.
 Gesichert werden Einstellungen, Favoriten, Verlauf, Weiterschauen und Profile. Playlists und Zugangsdaten sind nur in „Sicherung mit Playlists“ enthalten (die Datei enthält Passwörter, gib sie nicht weiter). Beim Wiederherstellen startet die App neu. Auf einem neuen Gerät geht das gleich beim Hinzufügen der ersten Playlist.¦Configurações, favoritos, histórico e perfis são incluídos. Senhas de acesso só entram no backup completo (não compartilhe o arquivo).
 Wichtig zu wissen¦Importante saber
-IPVIO Stream ist nur ein Abspielgerät. Die App liefert selbst keine Sender, Filme, Serien und keine Playlist. Den Link oder die Zugangsdaten bekommst du von deinem IPTV-Anbieter oder aus deiner eigenen Quelle. Wir können dir keinen Link nennen.¦O IPVIO Stream é apenas um reprodutor de mídia. O app não disponibiliza nem vende canais, listas ou conteúdos. Você deve utilizar seus próprios acessos.
+Tivi-Inc ist nur ein Abspielgerät. Die App liefert selbst keine Sender, Filme, Serien und keine Playlist. Den Link oder die Zugangsdaten bekommst du von deinem IPTV-Anbieter oder aus deiner eigenen Quelle. Wir können dir keinen Link nennen.¦O Tivi-Inc é apenas um reprodutor de mídia. O app não disponibiliza nem vende canais, listas ou conteúdos. Você deve utilizar seus próprios acessos.
 OK = groß¦OK = tela cheia
 Handy und dieses Gerät müssen im selben WLAN sein. Halte die Kamera auf das Bild. Es klappt auch aus einiger Entfernung.¦Celular e TV devem estar no mesmo Wi-Fi. Aponte a câmera para o QR Code na tela.
 Oder Adresse im Browser eintippen:¦Ou acesse este endereço no navegador:
@@ -445,7 +445,7 @@ Heute keine Spiele deiner Favoriten.¦Seus times favoritos não jogam hoje.
 Noch keine Teams gemerkt. Im Team Center gibt es „Team merken“.¦Nenhum time favoritado. Use „Favoritar time“ na página da equipe.
 Design und Farbe¦Aparência e cores
 Berechtigung erteilt. Der Autostart ist bereit.¦Permissão concedida. Início automático pronto.
-Berechtigung fehlt noch. Bitte „Einstellung öffnen“ wählen und IPVIO Stream erlauben.¦Permissão pendente. Selecione „Abrir configurações“ e autorize o IPVIO Stream.
+Berechtigung fehlt noch. Bitte „Einstellung öffnen“ wählen und Tivi-Inc erlauben.¦Permissão pendente. Selecione „Abrir configurações“ e autorize o Tivi-Inc.
 Hauptliste¦lista principal
 zusätzlich angezeigt¦exibida junto
 Nicht mehr zusätzlich anzeigen¦Não exibir mais simultaneamente

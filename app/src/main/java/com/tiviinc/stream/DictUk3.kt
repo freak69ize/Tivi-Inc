@@ -321,7 +321,7 @@ Speicher¦Пам’ять
 Cache, Verlauf, Fortsetzen¦Кеш, історія, продовження
 Diagnose¦Діагностика
 Status und Fehlersuche¦Стан і пошук несправностей
-Über IPVIO Stream¦Про IPVIO Stream
+Über Tivi-Inc¦Про Tivi-Inc
 Version, Quellen, Zurücksetzen¦Версія, джерела, скидання
 Wirklich? OK zum Bestätigen¦Точно? OK для підтвердження
 ‹ Zurück¦‹ Назад
@@ -353,7 +353,7 @@ PIN festlegen¦Установити PIN-код
 PIN entfernen¦Видалити PIN-код
 Mit einer PIN lässt sich der Schutz nur nach Eingabe der PIN ändern. Die Erkennung arbeitet mit Stichwörtern in Kategorie- und Titelnamen und ist kein vollständiger Filter. Beim Zurücksetzen aller Einstellungen bleibt die PIN erhalten.¦Захист можна змінити лише після введення PIN-коду. Розпізнавання працює за ключовими словами в назвах категорій і фільмів і не є повним фільтром. Під час скидання всіх налаштувань PIN-код зберігається.
 Beim Einschalten des Geräts öffnen¦Відкривати під час увімкнення пристрою
-IPVIO Stream startet automatisch, sobald der Fernseher oder die Box hochgefahren ist.¦IPVIO Stream запускається автоматично, щойно телевізор або приставка увімкнулися.
+Tivi-Inc startet automatisch, sobald der Fernseher oder die Box hochgefahren ist.¦Tivi-Inc запускається автоматично, щойно телевізор або приставка увімкнулися.
 Berechtigung erteilt¦Дозвіл надано
 Berechtigung „Über anderen Apps einblenden“ fehlt¦Бракує дозволу «Відображення поверх інших застосунків»
 Einstellung öffnen¦Відкрити налаштування

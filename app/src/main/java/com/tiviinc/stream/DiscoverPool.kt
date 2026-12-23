@@ -15,7 +15,7 @@ import kotlinx.coroutines.withContext
 import java.io.File
 
 /**
- * T-275c: the candidate pool of IPVIO Discover (rules and file format in [DiscoverPoolLogic]).
+ * T-275c: the candidate pool of Tivi-Inc Discover (rules and file format in [DiscoverPoolLogic]).
  *
  * - Built only when Discover asks for it ([get]); nothing here runs at app start, and with the main switch off nothing is
  *   built, read or requested ([L.mayBuild]). The Discover screen (T-275f) calls [get] when it opens and [release] when

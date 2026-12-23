@@ -13,7 +13,7 @@ import androidx.work.WorkerParameters
 import java.io.File
 
 /**
- * Issue #280: a finished recording is copied to Google Drive (folder "IPVIO Stream Sync"). The recording stays on the device; it is
+ * Issue #280: a finished recording is copied to Google Drive (folder "Tivi-Inc Sync"). The recording stays on the device; it is
  * never deleted by this feature. Only on a connection that is not metered. One job per file.
  */
 class DriveRecUploadWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, params) {

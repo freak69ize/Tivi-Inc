@@ -101,7 +101,7 @@ Boomer Mode¦Boomer Mode¦¦¦¦¦¦¦
 Das Portal hat die Anmeldung abgelehnt. Adresse und MAC-Adresse prüfen.¦The portal rejected the login. Check the address and MAC address.¦¦¦¦¦¦¦
 Erstelle ein Backup, installiere die App neu und stelle das Backup wieder her.¦Create a backup, reinstall the app and restore the backup.¦¦¦¦¦¦¦
 Hello, I'm Claude. If you enjoy using this project and want to help this wannabe developer keep building things (and occasionally understand what he's doing), feel free to support the project.¦Hello, I'm Claude. If you enjoy using this project and want to help this wannabe developer keep building things (and occasionally understand what he's doing), feel free to support the project.¦¦¦¦¦¦¦
-IPVIO Stream is free, ad-free and open source (GPL-3.0). Donations are voluntary and do not unlock any features.¦IPVIO Stream is free, ad-free and open source (GPL-3.0). Donations are voluntary and do not unlock any features.¦¦¦¦¦¦¦
+Tivi-Inc is free, ad-free and open source (GPL-3.0). Donations are voluntary and do not unlock any features.¦Tivi-Inc is free, ad-free and open source (GPL-3.0). Donations are voluntary and do not unlock any features.¦¦¦¦¦¦¦
 There are no live channels. If there should be some, check Settings > Playlists: the content mode of this playlist may be set to movies & series only.¦There are no live channels. If there should be some, check Settings > Playlists: the content mode of this playlist may be set to movies & series only.¦¦¦¦¦¦¦
 Alle paar Stunden¦Every few hours¦¦¦¦¦¦¦
 """

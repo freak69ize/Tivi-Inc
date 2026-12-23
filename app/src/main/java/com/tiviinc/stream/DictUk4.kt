@@ -38,7 +38,7 @@ Letzter Fehler¦Остання помилка
 Fehler seit Start¦Помилки від запуску
 Playlist neu laden¦Перезавантажити плейлист
 Bericht kopieren¦Копіювати звіт
-IPVIO Diagnose¦Діагностика IPVIO
+Tivi-Inc Diagnose¦Діагностика Tivi-Inc
 Der Bericht enthält keine Adressen, Benutzernamen oder Passwörter. Er wird nur in die Zwischenablage kopiert und nirgendwohin gesendet.¦Звіт не містить адрес, імен користувачів чи паролів. Він лише копіюється в буфер обміну й нікуди не надсилається.
 Tonspur¦Звукова доріжка
 Automatische Genres¦Автоматичні жанри
@@ -75,8 +75,8 @@ noch nie¦ще ніколи
 Nächste Aktualisierung:¦Наступне оновлення:
 „Bei jedem Start“ lädt die Playlist bei jedem Öffnen der App. Die geplanten Varianten laufen auch im Hintergrund, solange das Gerät eingeschaltet und online ist, und holen verpasste Termine beim nächsten Start nach. „Nur von Hand“ nutzt immer den gespeicherten Stand; Neu laden geht jederzeit mit dem Knopf oben. Die Uhrzeit richtet sich nach deiner Zeitzone unter „Sprache & Region“.¦«Під час кожного запуску» завантажує плейлист щоразу, коли відкривається застосунок. Заплановані варіанти працюють і у фоновому режимі, поки пристрій увімкнено і є інтернет, а пропущені терміни надолужуються при наступному запуску. «Лише вручну» завжди використовує збережений стан; перезавантажити можна будь-коли кнопкою вгорі. Час визначається твоїм часовим поясом у «Мова та регіон».
 Zugangsdaten werden nur auf diesem Gerät gespeichert und hier nicht angezeigt. Es ist immer eine Playlist aktiv. Mit „Aktivieren“ wechselst du die Liste.¦Дані для входу зберігаються лише на цьому пристрої і тут не показуються. Завжди активний один плейлист. Список змінюється кнопкою «Активувати».
-IPVIO Stream · Version¦IPVIO Stream · Версія
-IPVIO Stream ist ein Player und liefert selbst keine Inhalte. Nutze nur Quellen, für die du eine Berechtigung hast.¦IPVIO Stream – це плеєр, який сам не надає вмісту. Використовуй лише джерела, на які маєш дозвіл.
+Tivi-Inc · Version¦Tivi-Inc · Версія
+Tivi-Inc ist ein Player und liefert selbst keine Inhalte. Nutze nur Quellen, für die du eine Berechtigung hast.¦Tivi-Inc – це плеєр, який сам не надає вмісту. Використовуй лише джерела, на які маєш дозвіл.
 Dieses Produkt verwendet die TMDB-API, wird aber nicht von TMDB unterstützt oder zertifiziert. Intro-Zeiten: TheIntroDB.¦Цей продукт використовує API TMDB, але не підтримується й не сертифікований TMDB. Час інтро: TheIntroDB.
 Systemeinstellungen der App¦Системні налаштування застосунку
 Setzt Ansicht, Design, Menü, Player, Ton und Start auf die Standardwerte. Playlists, Favoriten, Verlauf und Fortsetzen-Positionen bleiben erhalten. Zwischenspeicher leerst du unter „Speicher“.¦Повертає вигляд, оформлення, меню, плеєр, звук і запуск до стандартних значень. Плейлисти, улюблене, історія й позиції продовження зберігаються. Кеш очищається в розділі «Пам’ять».
@@ -173,7 +173,7 @@ bereit¦готово
 Installiert¦Встановлено
 Oder vom Handy senden (gleiches WLAN):¦Або надішли з телефону (та сама мережа Wi‑Fi):
 Bitte mit dem Internet verbinden¦Підключіться до інтернету
-So schaltest du IPVIO Stream frei – ohne etwas am Fernseher zu tippen:¦Так активується IPVIO Stream – без введення чогось на телевізорі:
+So schaltest du Tivi-Inc frei – ohne etwas am Fernseher zu tippen:¦Так активується Tivi-Inc – без введення чогось на телевізорі:
 1.  Öffne auf deinem Handy diese Adresse:¦1.  Відкрий на телефоні цю адресу:
 3.  Dieser Bildschirm schaltet sich danach automatisch frei.¦3.  Після цього цей екран активується автоматично.
 Prüfe …¦Перевірка …
@@ -232,7 +232,7 @@ Farbe 2 · Hervorhebung¦Колір 2 · виділення
 Farbe 2 · automatisch¦Колір 2 · автоматично
 Farbe 2 ist auf diesem Hintergrund schwer lesbar.¦Колір 2 важко читати на цьому фоні.
 Farbe 1 färbt Knöpfe, Balken und markierte Flächen – die Schrift darauf wird automatisch hell oder dunkel, damit sie lesbar bleibt. Farbe 2 färbt Hervorhebungen, Rahmen und farbige Schrift. „Automatisch“ berechnet Farbe 2 passend zu Farbe 1.¦Колір 1 забарвлює кнопки, смуги й позначені поверхні – текст на них автоматично стає світлим або темним, щоб лишатися читабельним. Колір 2 забарвлює виділення, рамки й кольоровий текст. «Автоматично» підбирає колір 2 до кольору 1.
-IPVIO Navy¦IPVIO Navy
+Tivi-Inc Navy¦Tivi-Inc Navy
 Einfacher mit dem Handy¦Простіше з телефоном
 Mit der Fernbedienung zu tippen ist mühsam. Schick die Zugangsdaten lieber vom Handy:¦Вводити з пульта незручно. Краще надішли дані для входу з телефону:
 Handy mit demselben WLAN verbinden wie dieses Gerät.¦Підключи телефон до тієї самої мережі Wi‑Fi, що й цей пристрій.

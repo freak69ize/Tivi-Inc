@@ -56,7 +56,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
 
-/** [genre]: set when the view was opened from an IPVIO genre category; the Genre pill then shows it (#27). */
+/** [genre]: set when the view was opened from an Tivi-Inc genre category; the Genre pill then shows it (#27). */
 /** [category]: set when the view was opened from a category tile (#27): the Genre pill shows it; the list already is that category. */
 data class BrowseReq(val title: String, val items: List<Item>, val sort: Int = 0, val genre: String? = null, val category: String? = null,
     /** #27: the categories of the page the view was opened from; the "Category" pill switches between them (replaces the list). */
@@ -474,7 +474,7 @@ var restoreIdx by remember { mutableIntStateOf(state.focused) }
         }.also { state.lastFacets = ver to it }
     }
     val genres = facets?.genres.orEmpty()
-    // #27: opened from an IPVIO genre category: show it in the Genre pill. The list already is that genre, so it does not change.
+    // #27: opened from an Tivi-Inc genre category: show it in the Genre pill. The list already is that genre, so it does not change.
     // Only a real genre of this list is taken over (not "Sonstige" or the name of an imported source).
     LaunchedEffect(genres) {
         if (!state.genreInit && genres.isNotEmpty()) {

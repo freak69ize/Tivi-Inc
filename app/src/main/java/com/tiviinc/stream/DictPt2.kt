@@ -36,7 +36,7 @@ Speicher¦Armazenamento
 Cache, Verlauf, Fortsetzen¦Cache, histórico, continuar
 Diagnose¦Diagnóstico
 Status und Fehlersuche¦Status e solução de problemas
-Über IPVIO Stream¦Sobre o IPVIO Stream
+Über Tivi-Inc¦Sobre o Tivi-Inc
 Version, Quellen, Zurücksetzen¦Versão, fontes, redefinir
 Wirklich? OK zum Bestätigen¦Tem certeza? OK para confirmar
 ‹ Zurück¦‹ Voltar
@@ -73,7 +73,7 @@ PIN entfernen¦Remover PIN
 Mit einer PIN lässt sich der Schutz nur nach Eingabe der PIN ändern. Die Erkennung arbeitet mit Stichwörtern in Kategorie- und Titelnamen und ist kein vollständiger Filter. Beim Zurücksetzen aller Einstellungen bleibt die PIN erhalten.¦Com um PIN definido, o bloqueio só pode ser alterado após informar o código. A detecção usa palavras-chave em categorias e títulos e não é um filtro absoluto. Ao redefinir todas as configurações, o PIN é mantido.
 Start¦Início
 Beim Einschalten des Geräts öffnen¦Abrir ao ligar o dispositivo
-IPVIO Stream startet automatisch, sobald der Fernseher oder die Box hochgefahren ist.¦O IPVIO Stream inicia automaticamente assim que a TV ou TV Box inicializar.
+Tivi-Inc startet automatisch, sobald der Fernseher oder die Box hochgefahren ist.¦O Tivi-Inc inicia automaticamente assim que a TV ou TV Box inicializar.
 Berechtigung erteilt¦Permissão concedida
 Berechtigung „Über anderen Apps einblenden“ fehlt¦Falta a permissão „Sobrepor a outros aplicativos“
 Einstellung öffnen¦Abrir configurações
@@ -160,7 +160,7 @@ Letzter Fehler¦Último erro
 Fehler seit Start¦Erros desde o início
 Playlist neu laden¦Recarregar lista
 Bericht kopieren¦Copiar relatório
-IPVIO Diagnose¦Diagnóstico IPVIO
+Tivi-Inc Diagnose¦Diagnóstico Tivi-Inc
 Der Bericht enthält keine Adressen, Benutzernamen oder Passwörter. Er wird nur in die Zwischenablage kopiert und nirgendwohin gesendet.¦O relatório não inclui endereços, nomes de usuário ou senhas. Ele é apenas copiado para a área de transferência e não é enviado para nenhum servidor.
 Tonspur¦Faixa de áudio
 Automatische Genres¦Gêneros automáticos
@@ -198,8 +198,8 @@ noch nie¦nunca
 Nächste Aktualisierung:¦Próxima atualização:
 „Bei jedem Start“ lädt die Playlist bei jedem Öffnen der App. Die geplanten Varianten laufen auch im Hintergrund, solange das Gerät eingeschaltet und online ist, und holen verpasste Termine beim nächsten Start nach. „Nur von Hand“ nutzt immer den gespeicherten Stand; Neu laden geht jederzeit mit dem Knopf oben. Die Uhrzeit richtet sich nach deiner Zeitzone unter „Sprache & Region“.¦„A cada inicialização“ recarrega a lista toda vez que o app for aberto. Atualizações agendadas rodam em segundo plano se o aparelho estiver ligado e conectado. „Apenas manual“ mantém a versão em cache até você clicar em Recarregar. O horário respeita o fuso horário configurado em „Idioma e região“.
 Zugangsdaten werden nur auf diesem Gerät gespeichert und hier nicht angezeigt. Es ist immer eine Playlist aktiv. Mit „Aktivieren“ wechselst du die Liste.¦Seus dados de acesso ficam salvos apenas neste aparelho e não são expostos aqui. Uma lista fica sempre ativa. Clique em „Ativar“ para alternar de lista.
-IPVIO Stream · Version¦IPVIO Stream · Versão
-IPVIO Stream ist ein Player und liefert selbst keine Inhalte. Nutze nur Quellen, für die du eine Berechtigung hast.¦O IPVIO Stream é um reprodutor e não fornece nenhum conteúdo. Utilize apenas fontes e listas que você tem autorização legal para reproduzir.
+Tivi-Inc · Version¦Tivi-Inc · Versão
+Tivi-Inc ist ein Player und liefert selbst keine Inhalte. Nutze nur Quellen, für die du eine Berechtigung hast.¦O Tivi-Inc é um reprodutor e não fornece nenhum conteúdo. Utilize apenas fontes e listas que você tem autorização legal para reproduzir.
 Dieses Produkt verwendet die TMDB-API, wird aber nicht von TMDB unterstützt oder zertifiziert. Intro-Zeiten: TheIntroDB.¦Este produto utiliza a API do TMDB, mas não é endossado ou certificado pelo TMDB. Tempos de introdução: TheIntroDB.
 Systemeinstellungen der App¦Configurações do sistema do app
 Setzt Ansicht, Design, Menü, Player, Ton und Start auf die Standardwerte. Playlists, Favoriten, Verlauf und Fortsetzen-Positionen bleiben erhalten. Zwischenspeicher leerst du unter „Speicher“.¦Restaura visualização, aparência, menu, player, áudio e início para os valores padrão. Listas, favoritos, histórico e posições de reprodução são preservados. O cache pode ser limpo em „Armazenamento“.

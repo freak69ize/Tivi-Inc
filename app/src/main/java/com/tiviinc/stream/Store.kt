@@ -189,7 +189,7 @@ object AppSettings {
         // every install that already stored a look setting keeps the one it has (or the former default).
         val freshLook = LookDefaultsLogic.isFreshInstall(p.contains("look_accent"), p.contains("look_bg"), p.contains("look_ver"))
         if (p.getInt("look_ver", 1) < 2) {
-            // One-time: set company colors (IPVIO green on navy) as the new default design. A custom color is kept.
+            // One-time: set company colors (Tivi-Inc green on navy) as the new default design. A custom color is kept.
             p.edit().putInt("look_accent", 0).putInt("look_bg", LookDefaultsLogic.startBg(freshLook)).putInt("look_ver", 2).commit()
         }
         if (p.getInt("look_ver", 1) < 4) {
@@ -209,7 +209,7 @@ object AppSettings {
             e.putInt("look_accent", 12).putInt("look_bg", 5).commit()
         }
         if (p.getInt("look_ver", 1) < 6) {
-            // One-time (round 13e): back to the default colors (IPVIO green on navy). The design presets no longer exist,
+            // One-time (round 13e): back to the default colors (Tivi-Inc green on navy). The design presets no longer exist,
             // the custom color is at position 12 again. Whoever had the custom color before gets it back.
             val e = p.edit().putInt("look_ver", 6)
             val acc = p.getInt("look_accent", 0)
@@ -233,7 +233,7 @@ object AppSettings {
         Look.bgIdx = p.getInt("look_bg", Look.LEGACY_BG).coerceIn(0, Look.BGS.lastIndex)
         Look.motionChoice = p.getInt("look_motion", 2).coerceIn(0, 2)
         Look.uiScale = p.getInt("look_scale", Look.DEFAULT_SCALE).coerceIn(0, Look.SCALES.lastIndex)
-        // T-212: missing key = IPVIO (today's look); nothing is written until the user picks a style
+        // T-212: missing key = Tivi-Inc (today's look); nothing is written until the user picks a style
         Look.styleIdx = StyleLogic.sanitize(p.getInt(StyleLogic.KEY, StyleLogic.IPVIO))
     }
 
@@ -918,10 +918,10 @@ object Classifier {
         return ClassifierLogic.state(m != null, MetaRepo.missed(i), m?.countries?.isEmpty() == true)
     }
 
-    /** T-233: the counts in Settings > Diagnostics and in the log (tag IPVIO-META), so the effect can be measured. */
+    /** T-233: the counts in Settings > Diagnostics and in the log (tag Tivi-Inc-META), so the effect can be measured. */
     private fun note(line: String) {
         runCatching { Diag.note(line) }
-        runCatching { android.util.Log.i("IPVIO-META", line) }
+        runCatching { android.util.Log.i("Tivi-Inc-META", line) }
     }
 
     private suspend fun run(ctx: Context, items: List<Item>) {

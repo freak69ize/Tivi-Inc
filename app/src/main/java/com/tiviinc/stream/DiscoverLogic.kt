@@ -4,7 +4,7 @@ import kotlin.math.max
 import kotlin.math.min
 
 /**
- * T-275a: the recommendation engine of IPVIO Discover (MoodPicker). Pure logic, no Android imports, JVM-testable.
+ * T-275a: the recommendation engine of Tivi-Inc Discover (MoodPicker). Pure logic, no Android imports, JVM-testable.
  * Not called anywhere yet; the candidate pool (T-275c) and the screen (T-275f) use it later.
  *
  * Input is a list of [Candidate]s that are already playlist items. The output is [Pick]s that carry only the item id of

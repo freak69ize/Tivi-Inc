@@ -289,7 +289,7 @@ Speicher¦存储
 Cache, Verlauf, Fortsetzen¦缓存、历史、续播
 Diagnose¦诊断
 Status und Fehlersuche¦状态与故障排查
-Über IPVIO Stream¦关于 IPVIO Stream
+Über Tivi-Inc¦关于 Tivi-Inc
 Version, Quellen, Zurücksetzen¦版本、来源、重置
 Wirklich? OK zum Bestätigen¦确定吗？按确认键确认
 ‹ Zurück¦‹ 返回
@@ -326,7 +326,7 @@ PIN entfernen¦移除 PIN 码
 Mit einer PIN lässt sich der Schutz nur nach Eingabe der PIN ändern. Die Erkennung arbeitet mit Stichwörtern in Kategorie- und Titelnamen und ist kein vollständiger Filter. Beim Zurücksetzen aller Einstellungen bleibt die PIN erhalten.¦设置 PIN 码后，需先输入才能更改保护设置。检测基于分类和名称中的关键词，并非完整过滤。重置所有设置时 PIN 码会保留。
 Start¦首页
 Beim Einschalten des Geräts öffnen¦设备启动时打开
-IPVIO Stream startet automatisch, sobald der Fernseher oder die Box hochgefahren ist.¦电视或盒子开机完成后自动启动 IPVIO Stream。
+Tivi-Inc startet automatisch, sobald der Fernseher oder die Box hochgefahren ist.¦电视或盒子开机完成后自动启动 Tivi-Inc。
 Berechtigung erteilt¦已授予权限
 Berechtigung „Über anderen Apps einblenden“ fehlt¦缺少「显示在其他应用上层」权限
 Einstellung öffnen¦打开设置
@@ -413,7 +413,7 @@ Letzter Fehler¦最近错误
 Fehler seit Start¦启动以来错误数
 Playlist neu laden¦重新加载播放列表
 Bericht kopieren¦复制报告
-IPVIO Diagnose¦IPVIO 诊断
+Tivi-Inc Diagnose¦Tivi-Inc 诊断
 Der Bericht enthält keine Adressen, Benutzernamen oder Passwörter. Er wird nur in die Zwischenablage kopiert und nirgendwohin gesendet.¦报告不含地址、用户名或密码，仅复制到剪贴板，不会发送到任何地方。
 Tonspur¦音轨
 Automatische Genres¦自动类型识别
@@ -451,8 +451,8 @@ noch nie¦从未
 Nächste Aktualisierung:¦下次更新：
 „Bei jedem Start“ lädt die Playlist bei jedem Öffnen der App. Die geplanten Varianten laufen auch im Hintergrund, solange das Gerät eingeschaltet und online ist, und holen verpasste Termine beim nächsten Start nach. „Nur von Hand“ nutzt immer den gespeicherten Stand; Neu laden geht jederzeit mit dem Knopf oben. Die Uhrzeit richtet sich nach deiner Zeitzone unter „Sprache & Region“.¦「每次启动时」会在每次打开应用时加载播放列表。定时选项还会在设备开机联网时于后台运行，并在下次启动时补上错过的时间。「仅手动」始终使用已保存的副本，可随时用上方按钮重新加载。时间按「语言与地区」中的时区计算。
 Zugangsdaten werden nur auf diesem Gerät gespeichert und hier nicht angezeigt. Es ist immer eine Playlist aktiv. Mit „Aktivieren“ wechselst du die Liste.¦登录信息仅保存在本设备，不在此显示。始终只有一个播放列表处于启用状态，用「启用」切换。
-IPVIO Stream · Version¦IPVIO Stream · 版本
-IPVIO Stream ist ein Player und liefert selbst keine Inhalte. Nutze nur Quellen, für die du eine Berechtigung hast.¦IPVIO Stream 只是播放器，本身不提供任何内容。请仅使用你有权使用的来源。
+Tivi-Inc · Version¦Tivi-Inc · 版本
+Tivi-Inc ist ein Player und liefert selbst keine Inhalte. Nutze nur Quellen, für die du eine Berechtigung hast.¦Tivi-Inc 只是播放器，本身不提供任何内容。请仅使用你有权使用的来源。
 Dieses Produkt verwendet die TMDB-API, wird aber nicht von TMDB unterstützt oder zertifiziert. Intro-Zeiten: TheIntroDB.¦本产品使用 TMDB API，但未获得 TMDB 认可或认证。片头时间来自 TheIntroDB。
 Systemeinstellungen der App¦应用系统设置
 Setzt Ansicht, Design, Menü, Player, Ton und Start auf die Standardwerte. Playlists, Favoriten, Verlauf und Fortsetzen-Positionen bleiben erhalten. Zwischenspeicher leerst du unter „Speicher“.¦将视图、外观、菜单、播放器、音频和启动项恢复默认。播放列表、收藏、历史和续播位置会保留。缓存请在「存储」中清除。
@@ -570,7 +570,7 @@ keine¦无
 Installiert¦已安装
 Oder vom Handy senden (gleiches WLAN):¦或用手机发送（连接同一 Wi-Fi）：
 Bitte mit dem Internet verbinden¦请连接网络
-So schaltest du IPVIO Stream frei – ohne etwas am Fernseher zu tippen:¦解锁 IPVIO Stream —— 无需在电视上输入任何内容：
+So schaltest du Tivi-Inc frei – ohne etwas am Fernseher zu tippen:¦解锁 Tivi-Inc —— 无需在电视上输入任何内容：
 1.  Öffne auf deinem Handy diese Adresse:¦1. 在手机上打开这个地址：
 3.  Dieser Bildschirm schaltet sich danach automatisch frei.¦3. 之后此页面会自动解锁。
 Prüfe …¦正在检查 …
@@ -635,7 +635,7 @@ Farbe 2 · Hervorhebung¦颜色 2 · 高亮
 Farbe 2 · automatisch¦颜色 2 · 自动
 Farbe 2 ist auf diesem Hintergrund schwer lesbar.¦颜色 2 在此背景上不易阅读。
 Farbe 1 färbt Knöpfe, Balken und markierte Flächen – die Schrift darauf wird automatisch hell oder dunkel, damit sie lesbar bleibt. Farbe 2 färbt Hervorhebungen, Rahmen und farbige Schrift. „Automatisch“ berechnet Farbe 2 passend zu Farbe 1.¦颜色 1 用于按钮、栏和选中表面 —— 其上的文字会自动变亮或变暗以保证可读。颜色 2 用于高亮、边框和彩色文字。「自动」会根据颜色 1 计算出匹配的颜色 2。
-IPVIO Navy¦IPVIO 海军蓝
+Tivi-Inc Navy¦Tivi-Inc 海军蓝
 Einfacher mit dem Handy¦用手机更轻松
 Mit der Fernbedienung zu tippen ist mühsam. Schick die Zugangsdaten lieber vom Handy:¦用遥控器输入很麻烦，改成从手机发送信息：
 Handy mit demselben WLAN verbinden wie dieses Gerät.¦让手机连接与此设备相同的 Wi-Fi。
@@ -1087,7 +1087,7 @@ Schlüssel ungültig¦密钥无效
 Keine Verbindung¦无网络连接
 Die Schlüssel bleiben nur auf diesem Gerät. Nach dem Eintragen die App einmal neu starten, damit alle Bereiche die Infos laden. Intro- und Abspann-Zeiten kommen von TheIntroDB und brauchen keinen Schlüssel.¦密钥仅保存在本设备。填入后请重启一次应用，让所有版块加载信息。片头和片尾时间来自 TheIntroDB，无需密钥。
 Dieses Produkt verwendet die TMDB-API, wird aber nicht von TMDB unterstützt oder zertifiziert. Wertungen: OMDb. Intro-Zeiten: TheIntroDB.¦本产品使用 TMDB API，但未获得 TMDB 认可或认证。评分：OMDb。片头时间：TheIntroDB。
-IPVIO Stream ist freie Software unter der GNU General Public License v3 (GPL-3.0). Verwendete Bibliotheken: AndroidX/Jetpack Compose, Media3 (Apache 2.0), OkHttp, Coil (Apache 2.0), Jellyfin FFmpeg-Decoder (GPL-3.0), Schriften Outfit und Inter (SIL Open Font License).¦IPVIO Stream 是 GNU 通用公共许可证 v3（GPL-3.0）下的自由软件。使用的库：AndroidX/Jetpack Compose、Media3 (Apache 2.0)、OkHttp、Coil (Apache 2.0)、Jellyfin FFmpeg 解码器 (GPL-3.0)，字体 Outfit 与 Inter (SIL Open Font License)。
+Tivi-Inc ist freie Software unter der GNU General Public License v3 (GPL-3.0). Verwendete Bibliotheken: AndroidX/Jetpack Compose, Media3 (Apache 2.0), OkHttp, Coil (Apache 2.0), Jellyfin FFmpeg-Decoder (GPL-3.0), Schriften Outfit und Inter (SIL Open Font License).¦Tivi-Inc 是 GNU 通用公共许可证 v3（GPL-3.0）下的自由软件。使用的库：AndroidX/Jetpack Compose、Media3 (Apache 2.0)、OkHttp、Coil (Apache 2.0)、Jellyfin FFmpeg 解码器 (GPL-3.0)，字体 Outfit 与 Inter (SIL Open Font License)。
 Automatische Genres brauchen einen TMDB-Schlüssel (Einstellungen > API-Schlüssel).¦自动类型识别需要 TMDB 密钥（设置 > API 密钥）。
 Tipp: Unter Einstellungen > API-Schlüssel einen eigenen TMDB-Schlüssel eintragen, dann erscheinen hier Beschreibung, Cover und Bewertungen.¦提示：在「设置 > API 密钥」中填入自己的 TMDB 密钥，即可在此看到简介、封面和评分。
 Zugang wird geprüft …¦正在检查账号 …
@@ -1210,7 +1210,7 @@ Auf dem Handy im Querformat¦手机上强制横屏
 Die App ist für den Fernseher gebaut und wirkt quer am besten. Aus: dreht mit dem Gerät. Im Player: Tippen zeigt die Steuerung, Doppeltippen links/rechts spult, in der Mitte Pause.¦应用为电视设计，横屏效果最佳。关：随设备旋转。播放器中：轻点显示控制栏，双击左/右快进，双击中间暂停。
 Oder mit der Handy-Kamera scannen¦或用手机相机扫码
 QR-Code scannen¦扫描二维码
-Unterstütze IPVIO Stream¦支持 IPVIO Stream
+Unterstütze Tivi-Inc¦支持 Tivi-Inc
 Raster & Ansicht¦网格与视图
 American Football¦美式橄榄球
 Basketball¦篮球
@@ -1240,14 +1240,14 @@ Dein Anbieter erlaubt vermutlich nur eine Verbindung gleichzeitig. Frage nach ei
 Die Verbindung ist zu langsam oder wurde abgelehnt. Ein Sender in niedrigerer Qualität hilft oft.¦连接太慢或被拒绝，换一个较低画质的频道通常有效。
 Dein Gerät schafft zwei Videos gleichzeitig nicht. Wähle für beide Bilder SD-Sender.¦本设备无法同时处理两路视频，请为两个画面都选标清频道。
 Probiere einen anderen Sender oder eine niedrigere Qualität.¦请换一个频道或降低画质。
-Schon ein anderes Gerät mit IPVIO Stream? Spiele die Sicherung ein: Playlists, Zugangsdaten, Verlauf, Favoriten und Einstellungen sind danach sofort da.¦已有另一台设备装了 IPVIO Stream？恢复备份即可立刻拥有播放列表、登录信息、历史、收藏和设置。
+Schon ein anderes Gerät mit Tivi-Inc? Spiele die Sicherung ein: Playlists, Zugangsdaten, Verlauf, Favoriten und Einstellungen sind danach sofort da.¦已有另一台设备装了 Tivi-Inc？恢复备份即可立刻拥有播放列表、登录信息、历史、收藏和设置。
 Sicherung von anderem Gerät einspielen¦从另一台设备恢复备份
 Auf diesem Gerät gibt es keine Dateiauswahl. Spiele die Sicherung über die Handy-Seite rechts ein.¦此设备没有文件选择器，请用右侧的手机页面恢复备份。
 Sicherung mit Playlists speichern …¦保存含播放列表的备份 …
 Auf diesem Gerät gibt es keine Dateiauswahl. Nutze die Übertragung im WLAN.¦此设备没有文件选择器，请使用 Wi-Fi 转移。
 Gesichert werden Einstellungen, Favoriten, Verlauf, Weiterschauen und Profile. Playlists und Zugangsdaten sind nur in „Sicherung mit Playlists“ enthalten (die Datei enthält Passwörter, gib sie nicht weiter). Beim Wiederherstellen startet die App neu. Auf einem neuen Gerät geht das gleich beim Hinzufügen der ersten Playlist.¦会备份设置、收藏、历史、继续观看和用户；播放列表和登录信息仅在「保存含播放列表的备份」中（该文件含密码，请勿分享）。恢复时应用会重启。新设备可在首次添加播放列表时直接完成。
 Wichtig zu wissen¦使用前须知
-IPVIO Stream ist nur ein Abspielgerät. Die App liefert selbst keine Sender, Filme, Serien und keine Playlist. Den Link oder die Zugangsdaten bekommst du von deinem IPTV-Anbieter oder aus deiner eigenen Quelle. Wir können dir keinen Link nennen.¦IPVIO Stream 只是播放器，应用本身不提供任何频道、电影、剧集或播放列表。链接或登录信息需由你的 IPTV 服务商或自有来源提供，我们无法提供链接。
+Tivi-Inc ist nur ein Abspielgerät. Die App liefert selbst keine Sender, Filme, Serien und keine Playlist. Den Link oder die Zugangsdaten bekommst du von deinem IPTV-Anbieter oder aus deiner eigenen Quelle. Wir können dir keinen Link nennen.¦Tivi-Inc 只是播放器，应用本身不提供任何频道、电影、剧集或播放列表。链接或登录信息需由你的 IPTV 服务商或自有来源提供，我们无法提供链接。
 OK = groß¦确认键 = 放大
 Handy und dieses Gerät müssen im selben WLAN sein. Halte die Kamera auf das Bild. Es klappt auch aus einiger Entfernung.¦手机和此设备必须连接同一 Wi-Fi，把摄像头对准画面即可，保持一定距离也能识别。
 Oder Adresse im Browser eintippen:¦或在浏览器中输入地址：
@@ -1380,7 +1380,7 @@ Boomer Mode jetzt starten¦立即启动长辈模式
 Die App wechselt sofort zur einfachen Oberfläche. Stelle vorher alles ein. Zurück zur normalen App: Zurück-Taste 10 Sekunden halten, dann PIN.¦应用会立刻切换到简易界面，请先完成设置。返回普通应用：长按返回键 10 秒，然后输入 PIN 码。
 Automatischer Start nach dem Einschalten: bereit¦开机自动启动：已就绪
 Automatischer Start: Berechtigung „Über anderen Apps einblenden“ fehlt¦自动启动：缺少「显示在其他应用上层」权限
-Im Boomer Mode öffnet sich IPVIO Stream von selbst, sobald der Fernseher oder die Box eingeschaltet wird. Manche Geräte (z. B. einzelne Fire-TV-Modelle) blockieren das trotzdem.¦在长辈模式下，电视或盒子一开机就会自动打开 IPVIO Stream。部分设备（如某些 Fire TV 型号）仍会阻止此行为。
+Im Boomer Mode öffnet sich Tivi-Inc von selbst, sobald der Fernseher oder die Box eingeschaltet wird. Manche Geräte (z. B. einzelne Fire-TV-Modelle) blockieren das trotzdem.¦在长辈模式下，电视或盒子一开机就会自动打开 Tivi-Inc。部分设备（如某些 Fire TV 型号）仍会阻止此行为。
 Was der Bildschirm zeigt¦屏幕上显示什么
 Schalte Reihen ein oder aus und schiebe sie mit „Hoch“ und „Runter“. Reihen ohne Inhalt bleiben automatisch versteckt.¦开关各行，并用「上」「下」移动位置；没有内容的行会自动隐藏。
 Sender auswählen¦选择频道
@@ -1510,7 +1510,7 @@ Heute keine Spiele deiner Favoriten.¦今天没有你关注球队的比赛。
 Noch keine Teams gemerkt. Im Team Center gibt es „Team merken“.¦还没有保存球队，可在「球队中心」使用「保存球队」。
 Design und Farbe¦外观与配色
 Berechtigung erteilt. Der Autostart ist bereit.¦已授予权限，自启动已就绪。
-Berechtigung fehlt noch. Bitte „Einstellung öffnen“ wählen und IPVIO Stream erlauben.¦权限仍未授予，请选择「打开设置」并允许 IPVIO Stream。
+Berechtigung fehlt noch. Bitte „Einstellung öffnen“ wählen und Tivi-Inc erlauben.¦权限仍未授予，请选择「打开设置」并允许 Tivi-Inc。
 Hauptliste¦主列表
 zusätzlich angezeigt¦同时显示
 Nicht mehr zusätzlich anzeigen¦停止同时显示
@@ -1764,7 +1764,7 @@ Das Portal hat die Anmeldung abgelehnt. Adresse und MAC-Adresse prüfen.¦门户
 Erstelle ein Backup, installiere die App neu und stelle das Backup wieder her.¦请备份数据、重新安装应用，再恢复备份。
 Boomer Mode¦长辈模式
 Hello, I'm Claude. If you enjoy using this project and want to help this wannabe developer keep building things (and occasionally understand what he's doing), feel free to support the project.¦你好，我是 Claude。如果你喜欢这个项目，想帮这个半路出家的开发者继续把它做下去（顺便偶尔看懂他在干什么），欢迎支持这个项目。
-IPVIO Stream is free, ad-free and open source (GPL-3.0). Donations are voluntary and do not unlock any features.¦IPVIO Stream 免费、无广告、开源（GPL-3.0）。捐赠完全自愿，不会解锁任何功能。
+Tivi-Inc is free, ad-free and open source (GPL-3.0). Donations are voluntary and do not unlock any features.¦Tivi-Inc 免费、无广告、开源（GPL-3.0）。捐赠完全自愿，不会解锁任何功能。
 Live TV + Filme & Serien¦直播电视 + 电影和剧集
 Nur Live TV¦仅直播电视
 Nur Filme & Serien¦仅电影和剧集
@@ -1841,7 +1841,7 @@ Fortsetzen #{0}: Eintrag {1} bei {#2}s → spielt {3}¦续播 #{0}：第 {1} 项
 Für die Playlists bitte oben das Sync-Passwort eingeben.¦要恢复播放列表，请在上方输入同步密码。
 Gefundene Kategorien¦找到的分类
 Getrennt. Die Sicherungen in Google Drive bleiben erhalten.¦已断开连接。Google Drive 中的备份会保留。
-Gleicht Favoriten, Verlauf und Einstellungen zwischen deinen Geräten ab. Die App legt in deinem Google Drive den Ordner „IPVIO Stream Sync“ an und sieht nur diesen Ordner, sonst nichts.¦在你的设备之间同步收藏、历史和设置。应用会在你的 Google Drive 中创建「IPVIO Stream Sync」文件夹，并且只能访问这个文件夹，其它内容一律看不到。
+Gleicht Favoriten, Verlauf und Einstellungen zwischen deinen Geräten ab. Die App legt in deinem Google Drive den Ordner „Tivi-Inc Sync“ an und sieht nur diesen Ordner, sonst nichts.¦在你的设备之间同步收藏、历史和设置。应用会在你的 Google Drive 中创建「Tivi-Inc Sync」文件夹，并且只能访问这个文件夹，其它内容一律看不到。
 Glut¦余烬
 Google Drive meldet einen Fehler ({#0}).¦Google Drive 报告错误（{#0}）。
 Google Drive meldet einen Fehler ({#0}): {1}¦Google Drive 报告错误（{#0}）：{1}
@@ -1992,7 +1992,7 @@ Unverschlüsselte Verbindung?¦未加密的连接？
 Das Zertifikat dieses Servers passt nicht zu seiner Adresse. Die Verbindung kann ohne Verschlüsselung fortgesetzt werden. Zugangsdaten und Inhalte können dann im Netzwerk mitgelesen werden.¦该服务器的证书与其地址不匹配。可以不加密继续连接。此时账户信息和内容可能会在网络中被读取。
 Ohne Verschlüsselung verbinden¦不加密连接
 Kennung: VLC¦标识：VLC
-Kennung: IPVIO¦标识：IPVIO
+Kennung: Tivi-Inc¦标识：Tivi-Inc
 Bildschirm beim Stöbern wach halten¦浏览时保持屏幕唤醒
 An: Der Fernseher geht nicht in den Bildschirmschoner oder Ruhezustand, solange die App offen ist. Aus: nur während der Wiedergabe.¦开：应用打开时电视不会进入屏保或休眠。关：仅在播放时。
 Aktuelle PIN eingeben¦输入当前 PIN

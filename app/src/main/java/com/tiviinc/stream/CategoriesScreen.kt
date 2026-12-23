@@ -128,7 +128,7 @@ private val TILE_COLORS = listOf(
 @Composable
 fun CategoriesScreen(
     start: CatReq, tab: Int,
-    /** The last argument is the genre when an IPVIO genre category was opened, otherwise null (#27). */
+    /** The last argument is the genre when an Tivi-Inc genre category was opened, otherwise null (#27). */
     onPick: (String, List<Item>, Int, String?) -> Unit, onOpen: (Item) -> Unit,
     onBack: () -> Unit, onGoTab: (Int) -> Unit
 ) {

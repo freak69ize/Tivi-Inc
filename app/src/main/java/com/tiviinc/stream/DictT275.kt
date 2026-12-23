@@ -1,6 +1,6 @@
 package com.tiviinc.stream
 
-// T-275d: IPVIO Discover, Settings > Discover and the explanations of a suggestion (DiscoverSettingsLogic.kt).
+// T-275d: Tivi-Inc Discover, Settings > Discover and the explanations of a suggestion (DiscoverSettingsLogic.kt).
 // T-275e: the no-key and off states of the Discover screen (DiscoverMenuLogic.kt), the five rows after the explanations.
 // T-275f: the picker and the results of the Discover screen (DiscoverScreenLogic.kt), 26 rows after the T-275e rows.
 // T-275g: the first-run intro and setup step of Discover (DiscoverIntroLogic.kt), the last 7 rows of each block.

@@ -2,11 +2,11 @@
 
 **A free, open-source IPTV player for Android TV, Google TV and Amazon Fire TV.** Built for the TV remote: live TV with TV guide and rewind, movies, series, sports and favourites, from your own playlists.
 
-![IPVIO Stream home screen](docs/screenshots/home-hero.jpg)
+![Tivi-Inc home screen](docs/screenshots/home-hero.jpg)
 
-> **IPVIO Stream is free and open source, and it stays free.** No ads, no subscription, no paid unlock. Donations are voluntary (see [Support the project](#support-the-project)).
+> **Tivi-Inc is free and open source, and it stays free.** No ads, no subscription, no paid unlock. Donations are voluntary (see [Support the project](#support-the-project)).
 
-> **IPVIO Stream does not provide any content.** It contains no channels, playlists, films or series. It is only a player for playlists that **you** add (Xtream Codes login, M3U address or file, or Stalker portal). Only use sources you are legally allowed to use.
+> **Tivi-Inc does not provide any content.** It contains no channels, playlists, films or series. It is only a player for playlists that **you** add (Xtream Codes login, M3U address or file, or Stalker portal). Only use sources you are legally allowed to use.
 
 **A note from the developer:** I try to keep everything free for myself too. Some features may therefore never come, if they would cost money to run (for example a paid server or a paid service). That is a deliberate decision.
 
@@ -44,13 +44,13 @@ Adding a playlist with the TV remote is slow? Scan the QR code under *Playlists 
 - **Live sync over your own Google Drive.** Favourites and history follow you between devices, with no button to press. Details below.
 - **Your phone as the remote.** Scan a QR code, then search titles, add playlists, control the player and manage categories from the phone. Details below.
 - **Backup, transfer and updates.** Back up and restore settings, move them to another device over Wi-Fi, and in-app updates from GitHub Releases.
-- **Look and feel.** IPVIO green on navy, colour themes, backgrounds, custom colours, three font choices, adjustable text and display size. Sidebar left, right or top. 16 languages, see [Languages](#languages).
+- **Look and feel.** Tivi-Inc green on navy, colour themes, backgrounds, custom colours, three font choices, adjustable text and display size. Sidebar left, right or top. 16 languages, see [Languages](#languages).
 
 ---
 
 ## Cool features
 
-These are the things that make IPVIO Stream different. Most of them are on by default or one setting away.
+These are the things that make Tivi-Inc different. Most of them are on by default or one setting away.
 
 ### Live sync between your TVs (Google Drive)
 
@@ -108,7 +108,7 @@ On the first start you can continue without a playlist. The app opens a demo mod
 
 ## Languages
 
-IPVIO Stream is available in 16 app languages. Choose one under **Settings > Language & region**. *Automatic (device)* follows the language of your device; if the device language is not supported, the app shows English.
+Tivi-Inc is available in 16 app languages. Choose one under **Settings > Language & region**. *Automatic (device)* follows the language of your device; if the device language is not supported, the app shows English.
 
 Deutsch (German) · English · Türkçe (Turkish) · Bosanski (Bosnian) · Hrvatski (Croatian) · Srpski (Serbian) · Español (Spanish) · Français (French) · Italiano (Italian) · Nederlands (Dutch) · العربية (Arabic) · Polski (Polish) · 简体中文 (Simplified Chinese) · Português (Brasil) (Brazilian Portuguese) · עברית (Hebrew) · Українська (Ukrainian)
 
@@ -204,7 +204,7 @@ The app ships **without any API keys**. You can add your own free keys under **S
 1. Create an account at https://www.themoviedb.org/signup and confirm the e-mail address.
 2. **Log in.** The API page shows "restricted" as long as you are not logged in.
 3. Open https://www.themoviedb.org/settings/api (or: profile picture > Settings > API) and click **Request an API key**.
-4. Choose **Developer**, accept the terms and fill in the form (application name e.g. "IPVIO Stream", type "Personal use", a short description; the URL can be your GitHub page).
+4. Choose **Developer**, accept the terms and fill in the form (application name e.g. "Tivi-Inc", type "Personal use", a short description; the URL can be your GitHub page).
 5. Copy the **API Key** (the 32-character one, not the "API Read Access Token").
 
 ### Get a free OMDb key
@@ -225,7 +225,7 @@ Under *Settings > API keys > MDBList lists* you can add up to 10 public MDBList 
 
 *This product uses the TMDB API but is not endorsed or certified by TMDB.*
 
-*IPVIO Stream uses Trakt but is not endorsed or certified by Trakt.*
+*Tivi-Inc uses Trakt but is not endorsed or certified by Trakt.*
 
 ---
 
@@ -239,7 +239,7 @@ Under *Settings > API keys > MDBList lists* you can add up to 10 public MDBList 
 - **VPN** (*Settings > General > VPN*, new in 1.4.8): there is no kill switch yet. If the tunnel drops, traffic continues without the VPN.
 - **Own DNS server** (*Settings > General > DNS server*): plain DNS sends the names of visited hosts unencrypted. Use an https address for encrypted lookups. The setting does not cover the video stream.
 
-- **Trakt** (optional): the app only reads your watch history and watchlist and never changes your Trakt account. IPVIO Stream uses Trakt but is not endorsed or certified by Trakt. Details: [docs/PRIVACY.md](docs/PRIVACY.md).
+- **Trakt** (optional): the app only reads your watch history and watchlist and never changes your Trakt account. Tivi-Inc uses Trakt but is not endorsed or certified by Trakt. Details: [docs/PRIVACY.md](docs/PRIVACY.md).
 
 The full list of known items is in [docs/SECURITY.md](docs/SECURITY.md).
 
@@ -341,15 +341,15 @@ Hello, I'm Claude. If you enjoy using this project and want to help this wannabe
 - Ko-fi: https://ko-fi.com/ipviodev
 - PayPal: https://www.paypal.com/ncp/payment/EUSU4WAGRJNXY
 
-IPVIO Stream stays free, ad-free and open source. Donations are voluntary and do not unlock any features.
+Tivi-Inc stays free, ad-free and open source. Donations are voluntary and do not unlock any features.
 
 ## License
 
-Copyright (C) 2026 IPVIO Stream contributors
+Copyright (C) 2026 Tivi-Inc contributors
 
-IPVIO Stream is free software: you can redistribute it and/or modify it under the terms of the **GNU General Public License version 3** (see [LICENSE](LICENSE)). The GPL is required because the app includes the GPL-3.0 licensed FFmpeg audio decoder. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for the libraries, fonts and services used.
+Tivi-Inc is free software: you can redistribute it and/or modify it under the terms of the **GNU General Public License version 3** (see [LICENSE](LICENSE)). The GPL is required because the app includes the GPL-3.0 licensed FFmpeg audio decoder. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for the libraries, fonts and services used.
 
-The name "IPVIO" and the IPVIO logo identify the original project. If you publish a modified version, please use your own name and logo so that users are not confused.
+The name "Tivi-Inc" and the Tivi-Inc logo identify the original project. If you publish a modified version, please use your own name and logo so that users are not confused.
 
 ## Disclaimer
 

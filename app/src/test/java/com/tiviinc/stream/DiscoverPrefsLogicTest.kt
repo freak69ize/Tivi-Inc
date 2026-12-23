@@ -10,7 +10,7 @@ import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** T-275b: IPVIO Discover settings and profile (pure part of DiscoverStore). */
+/** T-275b: Tivi-Inc Discover settings and profile (pure part of DiscoverStore). */
 class DiscoverPrefsLogicTest {
     private val matrix = Signal("m:603", listOf(28, 878))
     private val dark = Signal("t:1399", listOf(10765, 18))

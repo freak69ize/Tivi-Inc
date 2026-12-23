@@ -64,7 +64,7 @@ class DictT212Test {
     }
 
     @Test fun thereIsOneNameAndOneDescriptionPerStyle() {
-        // three styles (StyleLogic.STYLES): IPVIO keeps its brand name and needs no row
+        // three styles (StyleLogic.STYLES): Tivi-Inc keeps its brand name and needs no row
         assertEquals(3, StyleLogic.STYLES.size)
     }
 }

@@ -1,7 +1,7 @@
 package com.tiviinc.stream
 
 /**
- * T-275g: the first-run intro of IPVIO Discover and the setup step for new users, pure part (no Android imports,
+ * T-275g: the first-run intro of Tivi-Inc Discover and the setup step for new users, pure part (no Android imports,
  * JVM-testable). `DiscoverIntro.kt` draws what these functions decide.
  *
  * No new stored key. The only marker is the existing main switch `on` of `ipvio_discover` ([DiscoverPrefsLogic.K_ON]):

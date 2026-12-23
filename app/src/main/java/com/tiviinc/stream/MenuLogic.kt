@@ -22,7 +22,7 @@ object MenuLogic {
     /** T-178: Archive (catch-up): past shows of the channels that offer an archive. Hidden by default. */
     const val ARCHIVE = 12
     /**
-     * T-275e: IPVIO Discover (suggestions by mood and time). Not in [DEFAULT_HIDDEN]: its own gate decides whether the
+     * T-275e: Tivi-Inc Discover (suggestions by mood and time). Not in [DEFAULT_HIDDEN]: its own gate decides whether the
      * entry is shown, dimmed or hidden ([DiscoverMenuLogic.entry], from the Discover main switch and `menuOff`), so
      * `menu_hidden` stays the user's own choice. Stored orders from before get it in front of "Settings" ([parseOrder]).
      */

@@ -1,7 +1,7 @@
 package com.tiviinc.stream
 
 /**
- * T-275b: settings and profile of IPVIO Discover, pure part (no Android imports, JVM-testable). [DiscoverStore] reads and
+ * T-275b: settings and profile of Tivi-Inc Discover, pure part (no Android imports, JVM-testable). [DiscoverStore] reads and
  * writes them in the per-profile preferences file `ipvio_discover` (decision D1). Not called anywhere yet.
  *
  * Rules (plan T-275, section 6):

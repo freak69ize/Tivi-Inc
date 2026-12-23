@@ -91,14 +91,14 @@ Boomer Mode¦Modo Boomer
 Das Portal hat die Anmeldung abgelehnt. Adresse und MAC-Adresse prüfen.¦O portal recusou o login. Verifique o endereço e o endereço MAC.
 Erstelle ein Backup, installiere die App neu und stelle das Backup wieder her.¦Crie um backup, reinstale o app e restaure o backup.
 Hello, I'm Claude. If you enjoy using this project and want to help this wannabe developer keep building things (and occasionally understand what he's doing), feel free to support the project.¦Olá, eu sou o Claude. Se você gosta deste projeto e quer ajudar este aspirante a desenvolvedor a continuar criando coisas (e às vezes entendendo o que ele faz), considere apoiar o projeto.
-IPVIO Stream is free, ad-free and open source (GPL-3.0). Donations are voluntary and do not unlock any features.¦O IPVIO Stream é gratuito, sem anúncios e de código aberto (GPL-3.0). As doações são voluntárias e não desbloqueiam nenhum recurso.
+Tivi-Inc is free, ad-free and open source (GPL-3.0). Donations are voluntary and do not unlock any features.¦O Tivi-Inc é gratuito, sem anúncios e de código aberto (GPL-3.0). As doações são voluntárias e não desbloqueiam nenhum recurso.
 There are no live channels. If there should be some, check Settings > Playlists: the content mode of this playlist may be set to movies & series only.¦Não há canais ao vivo. Se deveria haver, verifique Configurações > Playlists: o modo de conteúdo desta lista pode estar definido como apenas filmes e séries.
 Alle paar Stunden¦A cada poucas horas
 Unverschlüsselte Verbindung?¦Conexão não criptografada?
 Das Zertifikat dieses Servers passt nicht zu seiner Adresse. Die Verbindung kann ohne Verschlüsselung fortgesetzt werden. Zugangsdaten und Inhalte können dann im Netzwerk mitgelesen werden.¦O certificado deste servidor não corresponde ao seu endereço. A conexão pode continuar sem criptografia. Credenciais e conteúdo podem então ser lidos na rede.
 Ohne Verschlüsselung verbinden¦Conectar sem criptografia
 Kennung: VLC¦Identificação: VLC
-Kennung: IPVIO¦Identificação: IPVIO
+Kennung: Tivi-Inc¦Identificação: Tivi-Inc
 Bildschirm beim Stöbern wach halten¦Manter a tela ativa ao navegar
 An: Der Fernseher geht nicht in den Bildschirmschoner oder Ruhezustand, solange die App offen ist. Aus: nur während der Wiedergabe.¦Ligado: a TV não entra em protetor de tela nem em suspensão enquanto o app estiver aberto. Desligado: apenas durante a reprodução.
 Aktuelle PIN eingeben¦Digite o PIN atual

@@ -14,7 +14,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** T-275a: IPVIO Discover engine (mood table, filters, score, variety, explanation). Pure, no Android. */
+/** T-275a: Tivi-Inc Discover engine (mood table, filters, score, variety, explanation). Pure, no Android. */
 class DiscoverLogicTest {
     private fun movie(id: String, vararg g: Int, runtime: Int? = null, rating: Double? = 7.0, votes: Int = 1000, tmdb: Int = id.hashCode() and 0xffff) =
         Candidate(id, DiscoverLogic.tmdbKey(tmdb + 1, false), false, g.toList(), runtime, rating, votes, "Movies", "Title $id")

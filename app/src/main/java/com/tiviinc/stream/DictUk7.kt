@@ -64,14 +64,14 @@ Boomer Mode¦Режим Boomer
 Das Portal hat die Anmeldung abgelehnt. Adresse und MAC-Adresse prüfen.¦Портал відхилив вхід. Перевір адресу й MAC-адресу.
 Erstelle ein Backup, installiere die App neu und stelle das Backup wieder her.¦Створи резервну копію, встанови застосунок заново і відновити копію.
 Hello, I'm Claude. If you enjoy using this project and want to help this wannabe developer keep building things (and occasionally understand what he's doing), feel free to support the project.¦Привіт, я Claude. Якщо тобі подобається цей проєкт і хочеться допомогти розробнику й далі його будувати (і час від часу розуміти, що він робить), можеш підтримати проєкт.
-IPVIO Stream is free, ad-free and open source (GPL-3.0). Donations are voluntary and do not unlock any features.¦IPVIO Stream безкоштовний, без реклами та з відкритим кодом (GPL-3.0). Пожертви добровільні і не відкривають жодних функцій.
+Tivi-Inc is free, ad-free and open source (GPL-3.0). Donations are voluntary and do not unlock any features.¦Tivi-Inc безкоштовний, без реклами та з відкритим кодом (GPL-3.0). Пожертви добровільні і не відкривають жодних функцій.
 There are no live channels. If there should be some, check Settings > Playlists: the content mode of this playlist may be set to movies & series only.¦Прямих каналів немає. Якщо вони мають бути, перевір Налаштування > Плейлисти: режим вмісту цього плейлиста, можливо, встановлено лише на фільми й серіали.
 Alle paar Stunden¦Кожні кілька годин
 Unverschlüsselte Verbindung?¦Незашифроване з’єднання?
 Das Zertifikat dieses Servers passt nicht zu seiner Adresse. Die Verbindung kann ohne Verschlüsselung fortgesetzt werden. Zugangsdaten und Inhalte können dann im Netzwerk mitgelesen werden.¦Сертифікат цього сервера не відповідає його адресі. Можна продовжити без шифрування. Тоді дані для входу та вміст можна прочитати в мережі.
 Ohne Verschlüsselung verbinden¦Підключитися без шифрування
 Kennung: VLC¦Ідентифікатор: VLC
-Kennung: IPVIO¦Ідентифікатор: IPVIO
+Kennung: Tivi-Inc¦Ідентифікатор: Tivi-Inc
 Bildschirm beim Stöbern wach halten¦Не давати екрану гаснути під час перегляду
 An: Der Fernseher geht nicht in den Bildschirmschoner oder Ruhezustand, solange die App offen ist. Aus: nur während der Wiedergabe.¦Увімк.: телевізор не переходить у заставку або режим сну, поки застосунок відкрито. Вимк.: лише під час відтворення.
 Aktuelle PIN eingeben¦Введи поточний PIN-код

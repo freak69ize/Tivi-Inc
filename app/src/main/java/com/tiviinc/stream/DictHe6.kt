@@ -125,7 +125,7 @@ Heute keine Spiele deiner Favoriten.¦אין היום משחקים מהמועד�
 Noch keine Teams gemerkt. Im Team Center gibt es „Team merken“.¦עדיין לא נשמרו קבוצות. השתמש ב“שמור קבוצה” במרכז הקבוצה.
 Design und Farbe¦עיצוב וצבע
 Berechtigung erteilt. Der Autostart ist bereit.¦ההרשאה ניתנה. ההפעלה האוטומטית מוכנה.
-Berechtigung fehlt noch. Bitte „Einstellung öffnen“ wählen und IPVIO Stream erlauben.¦ההרשאה עדיין חסרה. בחר “פתח הגדרה” ואשר ל-IPVIO Stream.
+Berechtigung fehlt noch. Bitte „Einstellung öffnen“ wählen und Tivi-Inc erlauben.¦ההרשאה עדיין חסרה. בחר “פתח הגדרה” ואשר ל-Tivi-Inc.
 Hauptliste¦רשימה ראשית
 zusätzlich angezeigt¦מוצגת גם
 Nicht mehr zusätzlich anzeigen¦הפסק להציג גם

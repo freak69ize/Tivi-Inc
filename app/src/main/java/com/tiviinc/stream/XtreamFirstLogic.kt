@@ -13,7 +13,7 @@ package com.tiviinc.stream
  * - missing: not decided yet; API first (before T-300 a missing key meant `get.php` first).
  *
  * Origin of the "nothing would be lost" idea: VesperTV `PlaylistManager._switchToXtream` / `xtreamSwitchBlocker`
- * (https://github.com/NoXqc/VesperTV, GPL-3.0-only), rewritten here for IPVIO's address format.
+ * (https://github.com/NoXqc/VesperTV, GPL-3.0-only), rewritten here for Tivi-Inc's address format.
  */
 object XtreamFirstLogic {
     enum class Way { API_KNOWN, API_FIRST, LIST }

@@ -24,7 +24,7 @@ import androidx.compose.ui.text.style.TextAlign
 import com.tiviinc.stream.DiscoverIntroLogic as I
 
 /**
- * T-275g: the first-run intro of IPVIO Discover (plan section 4, point 3): the empty-state picture, a title, three short
+ * T-275g: the first-run intro of Tivi-Inc Discover (plan section 4, point 3): the empty-state picture, a title, three short
  * lines (what it does, what it learns from, that it is optional) and three pills "Turn on Discover", "Customize",
  * "Skip for now". No dialog. Shown inside the Discover screen ([DiscoverScreen], no stored choice yet) and, full screen, as
  * the setup step for new users ([DiscoverSetupStep]). [first] goes on "Turn on Discover".

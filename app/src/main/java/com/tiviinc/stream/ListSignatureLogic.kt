@@ -13,7 +13,7 @@ import java.util.zip.CRC32
  * list; the same CRC32 over the downloaded UTF-8 file is the signature of the new one. Equal CRC32 and length = same text.
  *
  * Idea from VesperTV (`PlaylistManager._unchanged` / `_noteSig`, https://github.com/NoXqc/VesperTV, GPL-3.0-only); VesperTV keeps
- * one signature per category, IPVIO loads the whole list at once, so one signature per list is enough.
+ * one signature per category, Tivi-Inc loads the whole list at once, so one signature per list is enough.
  */
 object ListSignatureLogic {
     /** CRC32 and length (modulo 2^32) of a text. */

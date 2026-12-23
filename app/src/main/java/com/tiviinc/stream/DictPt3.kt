@@ -76,7 +76,7 @@ keine¦nenhum
 Installiert¦Instalado
 Oder vom Handy senden (gleiches WLAN):¦Ou envie pelo celular (no mesmo Wi-Fi):
 Bitte mit dem Internet verbinden¦Conecte-se à internet
-So schaltest du IPVIO Stream frei – ohne etwas am Fernseher zu tippen:¦Como desbloquear o IPVIO Stream sem digitar nada na TV:
+So schaltest du Tivi-Inc frei – ohne etwas am Fernseher zu tippen:¦Como desbloquear o Tivi-Inc sem digitar nada na TV:
 1.  Öffne auf deinem Handy diese Adresse:¦1.  Abra este endereço no seu celular:
 3.  Dieser Bildschirm schaltet sich danach automatisch frei.¦3.  Esta tela será liberada automaticamente em seguida.
 Prüfe …¦Verificando …
@@ -141,7 +141,7 @@ Farbe 2 · Hervorhebung¦Cor 2 · Destaques
 Farbe 2 · automatisch¦Cor 2 · automática
 Farbe 2 ist auf diesem Hintergrund schwer lesbar.¦A cor 2 tem baixa legibilidade neste fundo.
 Farbe 1 färbt Knöpfe, Balken und markierte Flächen – die Schrift darauf wird automatisch hell oder dunkel, damit sie lesbar bleibt. Farbe 2 färbt Hervorhebungen, Rahmen und farbige Schrift. „Automatisch“ berechnet Farbe 2 passend zu Farbe 1.¦A cor 1 colore botões, barras e áreas selecionadas – o texto se ajusta em claro ou escuro para manter a leitura fácil. A cor 2 destaca bordas e detalhes. „Automática“ combina a cor 2 com a cor 1.
-IPVIO Navy¦IPVIO Navy
+Tivi-Inc Navy¦Tivi-Inc Navy
 Einfacher mit dem Handy¦Mais fácil pelo celular
 Mit der Fernbedienung zu tippen ist mühsam. Schick die Zugangsdaten lieber vom Handy:¦Digitar no controle remoto é desconfortável. Envie os dados direto pelo celular:
 Handy mit demselben WLAN verbinden wie dieses Gerät.¦Conecte o celular ao mesmo Wi-Fi deste aparelho.

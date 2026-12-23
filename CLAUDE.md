@@ -1,10 +1,10 @@
-# CLAUDE.md – IPVIO Stream
+# CLAUDE.md – Tivi-Inc
 
 Working rules for AI-assisted changes to this repository. Read this file first in every session.
 
 ## 1. Project
 
-- **IPVIO Stream**: free, open-source IPTV player (GPL-3.0) for Android TV, Google TV and Fire TV.
+- **Tivi-Inc**: free, open-source IPTV player (GPL-3.0) for Android TV, Google TV and Fire TV.
 - Stack (from project notes, re-verify in the code): Kotlin, Jetpack Compose without material3, Media3/ExoPlayer, OkHttp, Coil, WorkManager. Package `com.ipvio.stream`.
 - The app is in active use. Existing features and user data must be preserved.
 - Persistence seen so far: SharedPreferences and app files. Verify whether a database exists before writing anything about migrations.

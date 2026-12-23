@@ -14,7 +14,7 @@ Secondary: tablet and phone as second devices (touch, phone as remote and as inp
 
 ## Product Purpose
 
-IPVIO Stream is a free, open-source (GPL-3.0) IPTV player. It plays playlists the user adds. It provides no content of its own. Success is a person who adds a playlist once and then watches daily with the remote, without help.
+Tivi-Inc is a free, open-source (GPL-3.0) IPTV player. It plays playlists the user adds. It provides no content of its own. Success is a person who adds a playlist once and then watches daily with the remote, without help.
 
 ## Positioning
 
@@ -38,7 +38,7 @@ Living room, TV at about 3 m, remote with D-pad and OK. Often a weak device (Fir
 
 ## Brand Commitments
 
-Name "IPVIO Stream". Calm cinema remote look as written in `docs/DESIGN.md`: content first, dark and quiet, white focus. IPVIO green on navy is the starting point; users can choose other colour themes. The logo is handled in its own task and is not part of this record.
+Name "Tivi-Inc". Calm cinema remote look as written in `docs/DESIGN.md`: content first, dark and quiet, white focus. Tivi-Inc green on navy is the starting point; users can choose other colour themes. The logo is handled in its own task and is not part of this record.
 
 ## Evidence on Hand
 
