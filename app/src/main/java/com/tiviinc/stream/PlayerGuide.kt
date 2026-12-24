@@ -282,7 +282,7 @@ fun Guide(
                         Text("Live TV · Jetzt und in den nächsten Stunden", color = Muted, fontSize = 13.sp, maxLines = 1)
                     }
                     Row(
-                        Modifier.clip(RoundedCornerShape(DS.RadiusPillPercent)).background(Color(0x1FFFFFFF)).border(1.dp, Color(0x1FFFFFFF), RoundedCornerShape(DS.RadiusPillPercent))
+                        Modifier.clip(RoundedCornerShape(DS.RadiusPillPercent)).background(guideBox).border(1.dp, Color(0x1FFFFFFF), RoundedCornerShape(DS.RadiusPillPercent))
                             .padding(horizontal = 14.dp, vertical = 7.dp),
                         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
@@ -290,12 +290,12 @@ fun Guide(
                         Box(Modifier.width(1.dp).height(14.dp).background(Color(0x44FFFFFF)))
                         Text(raw = true, text = hhmm(nowSec), color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold, style = TNUM)
                     }
-                    SmallPill("Suche", icon = AIcon.Edit, compact = true) { showSearch = true }
-                    SmallPill("Jetzt", icon = AIcon.Dot, compact = true) { backToNow() }
+                    SmallPill("Suche", icon = AIcon.Edit, compact = true, fill = guideBox) { showSearch = true }
+                    SmallPill("Jetzt", icon = AIcon.Dot, compact = true, fill = guideBox) { backToNow() }
                     // T-224h (V5): the guide has no empty area to tap, so touch gets a close button
-                    if (touch) SmallPill("", icon = AIcon.Close, compact = true) { onClose() }
+                    if (touch) SmallPill("", icon = AIcon.Close, compact = true, fill = guideBox) { onClose() }
                     Box {
-                        SmallPill("", icon = AIcon.Gear, compact = true) { showSettings = true }
+                        SmallPill("", icon = AIcon.Gear, compact = true, fill = guideBox) { showSettings = true }
                         if (showSettings) {
                             val first = remember { FocusRequester() }
                             LaunchedEffect(Unit) { runCatching { first.requestFocus() } }

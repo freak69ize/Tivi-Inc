@@ -114,12 +114,13 @@ fun PillButton(text: String, modifier: Modifier = Modifier, light: Boolean = fal
 }
 
 @Composable
-fun SmallPill(text: String, modifier: Modifier = Modifier, icon: AIcon? = null, trailing: AIcon? = null, compact: Boolean = false, onClick: () -> Unit) {
+fun SmallPill(text: String, modifier: Modifier = Modifier, icon: AIcon? = null, trailing: AIcon? = null, compact: Boolean = false, fill: Color? = null, onClick: () -> Unit) {
     var f by remember { mutableStateOf(false) }
     val pulse = rememberPulse()
     val s by animateFloatAsState(if (f) focusScale(1.07f) else 1f, focusTween(), label = "small")
     val shape = RoundedCornerShape(DS.RadiusField)   // B-132: small buttons are rectangles, pills stay on PillButton
     val c = buttonColors(f, primary = false)
+    val bg = if (f || fill == null) c.bg else fill
     // Decision (B-131): the default is a touch target of 48 dp with 15 sp text. compact = true keeps the old
     // 14 sp / about 34 dp look; the player guide and multi view use it so the protected player is not changed.
     // T-224a: on touch at least 48 real dp, compact or not (touchHeight is the TV value on TV)
@@ -127,7 +128,7 @@ fun SmallPill(text: String, modifier: Modifier = Modifier, icon: AIcon? = null, 
         modifier.focusZoom { s * pulse.scale }
             .clip(shape)
             .defaultMinSize(minHeight = touchHeight(if (compact) 0.dp else 48.dp))
-            .background(c.bg)
+            .background(bg)
             .border(DS.Line, c.line, shape)
             .onFocusChanged { f = it.isFocused }
             .clickable(onClick = { pulse.pulse(); onClick() })
