@@ -253,7 +253,8 @@ fun Guide(
         touch, androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp, LocalUiFactor.current, rowH, titleH, 78
     )
     val showDetail = PlayerTouchLogic.guideShowsDetail(touch, headerH, titleH)
-    val shade = Color(0xF7090B12)
+    val shade = Color(0xFF000000.toInt() or Look.guideBg)
+    val guideBox = Color(0xFF000000.toInt() or Look.guideBox)
     // Top: header + selected show on the left, the running picture on the right (PlayerScreen shrinks it to 400 × 225 dp, top right).
     // Below: categories and program grid across the full width – so several hours are visible at once.
     Column(
@@ -343,7 +344,7 @@ fun Guide(
         Row(Modifier.weight(1f).fillMaxWidth().padding(top = 8.dp)) {
             // Categories
             LazyColumn(
-                Modifier.width(206.dp).fillMaxHeight().clip(RoundedCornerShape(DS.RadiusL)).background(Color(0x0FFFFFFF)),
+                Modifier.width(206.dp).fillMaxHeight().clip(RoundedCornerShape(DS.RadiusL)).background(guideBox),
                 contentPadding = androidx.compose.foundation.layout.PaddingValues(8.dp),
                 verticalArrangement = Arrangement.spacedBy(3.dp)
             ) {
@@ -455,11 +456,6 @@ fun Guide(
         }
     }
 }
-
-/** Opaque colors of the show fields (no transparency, see GuideRow). */
-private val BlockBase = Color(0xFF1C202B)
-private val BlockPast = Color(0xFF15181F)
-private val BlockLine = Color(0xFF2A2F3B)
 
 /** A category on the left in the TV guide. */
 class GuideCat(val name: String, val items: List<Item>, val icon: AIcon?)
@@ -604,6 +600,9 @@ private fun GuideRow(
         cleanEpg(raw.orEmpty()).let { l -> if (hidePast) l.filter { it.end > nowSec || CatchupLogic.canPlay(cu, it.start, it.end, nowSec) } else l }
     }
     val blockReqs = remember(entries) { HashMap<Long, FocusRequester>() }
+    val box = Color(0xFF000000.toInt() or Look.guideBox)
+    val boxPast = lerp(box, Color.Black, 0.35f)
+    val boxLine = lerp(box, Color.White, 0.16f)
     // The time window is read as a lambda: moving it only shifts the row content (placement), the shows are not recomposed.
     // Which shows exist in the row changes only when the window crosses a full hour.
     val origin = remember { winStart() }
@@ -616,7 +615,7 @@ private fun GuideRow(
         val shape = RoundedCornerShape(DS.RadiusS)
         Row(
             Modifier.focusRequester(cellReq).width(208.dp).fillMaxHeight().padding(end = 8.dp).clip(shape)
-                .background(if (f) DS.Overlay3 else if (current) DS.Overlay2 else Color(0x12FFFFFF))
+                .background(if (f) DS.Overlay3 else if (current) lerp(box, Accent1, 0.22f) else box)
                 .border(if (f) DS.Border else 1.dp, if (f) DS.FocusFill else Color(0x0FFFFFFF), shape)
                 .onFocusChanged {
                     f = it.isFocused
@@ -674,11 +673,11 @@ private fun GuideRow(
                             .then(
                                 // All fields opaque (round 14): the selected show becomes wider and lies over its neighbors –
                                 // semi-transparent, the texts of short shows would overlap
-                                if (bf) Modifier.background(Brush.horizontalGradient(listOf(lerp(BlockBase, Accent1, .62f), lerp(BlockBase, Accent1, .42f))))
-                                else if (isNow) Modifier.background(lerp(BlockBase, Accent1, .16f))
-                                else Modifier.background(if (past && !inArchive) BlockPast else BlockBase)
+                                if (bf) Modifier.background(Brush.horizontalGradient(listOf(lerp(box, Accent1, .62f), lerp(box, Accent1, .42f))))
+                                else if (isNow) Modifier.background(lerp(box, Accent1, .16f))
+                                else Modifier.background(if (past && !inArchive) boxPast else box)
                             )
-                            .border(if (bf) 2.dp else 1.dp, if (bf) DS.FocusFill else if (isNow) lerp(BlockBase, Accent1, .40f) else BlockLine, blockShape)
+                            .border(if (bf) 2.dp else 1.dp, if (bf) DS.FocusFill else if (isNow) lerp(box, Accent1, .40f) else boxLine, blockShape)
                             .focusRequester(req)
                             .onPreviewKeyEvent { ev ->
                                 // Seek keys: one day back/forward (quickly to older shows in the archive)

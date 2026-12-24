@@ -99,6 +99,16 @@ object Look {
     val MOTION = listOf("Aus", "Dezent", "Normal")
     val SCALES = listOf("Automatisch", "85 %", "100 %", "115 %", "130 %")
 
+    /** Solid blacks for the TV Guide page and its boxes. */
+    val GUIDE_SHADES = intArrayOf(0x000000, 0x050505, 0x080808, 0x0F0F0F, 0x121212)
+    const val GUIDE_BG_DEFAULT = 0x000000
+    const val GUIDE_BOX_DEFAULT = 0x121212
+
+    fun guideShade(rgb: Int, fallback: Int): Int {
+        val c = rgb and 0xFFFFFF
+        return if (GUIDE_SHADES.any { it == c }) c else fallback
+    }
+
     var accentIdx by mutableIntStateOf(DEFAULT_ACCENT)
     /** Custom color 1 (surfaces, buttons, bars). */
     var custom by mutableIntStateOf(BRAND_GREEN)
@@ -112,6 +122,10 @@ object Look {
     var uiScale by mutableIntStateOf(DEFAULT_SCALE)
     /** T-212: chosen style (`look_style`, see [StyleLogic]); [StyleLogic.IPVIO] = today's look. */
     var styleIdx by mutableIntStateOf(StyleLogic.IPVIO)
+    /** TV Guide page background. One of [GUIDE_SHADES]. */
+    var guideBg by mutableIntStateOf(GUIDE_BG_DEFAULT)
+    /** TV Guide group boxes and program boxes. One of [GUIDE_SHADES]. */
+    var guideBox by mutableIntStateOf(GUIDE_BOX_DEFAULT)
     /** The active style with its treatments (quick tile tone, kicker bar). */
     val style: StyleLogic.Style get() = StyleLogic.of(styleIdx)
 

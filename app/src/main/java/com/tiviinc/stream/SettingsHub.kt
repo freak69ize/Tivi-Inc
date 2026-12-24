@@ -1044,6 +1044,27 @@ private fun DesignPage(ctx: Context) {
         Hint("Farbe 1 färbt Knöpfe, Balken und markierte Flächen – die Schrift darauf wird automatisch hell oder dunkel, damit sie lesbar bleibt. Farbe 2 färbt Hervorhebungen, Rahmen und farbige Schrift. „Automatisch“ berechnet Farbe 2 passend zu Farbe 1.")
     }
 
+    SectionTitle("TV Guide theming")
+    Text("Background color", color = Muted, fontSize = DS.TextBody)
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Look.GUIDE_SHADES.forEach { c ->
+            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Swatch(c, Look.guideBg == c) { AppSettings.setGuideTheme(ctx, c, Look.guideBox) }
+                Text(raw = true, text = ThemeMath.hexOf(c), color = Muted, fontSize = 13.sp)
+            }
+        }
+    }
+    Text("Box color", color = Muted, fontSize = DS.TextBody)
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Look.GUIDE_SHADES.forEach { c ->
+            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Swatch(c, Look.guideBox == c) { AppSettings.setGuideTheme(ctx, Look.guideBg, c) }
+                Text(raw = true, text = ThemeMath.hexOf(c), color = Muted, fontSize = 13.sp)
+            }
+        }
+    }
+    Hint("Background color is the TV Guide page. Box color is the group list and the program boxes.")
+
     }
     if (tab == 2) {
     Look.BGS.indices.chunked(3).forEach { row ->

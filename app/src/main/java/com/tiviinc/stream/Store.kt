@@ -235,6 +235,8 @@ object AppSettings {
         Look.uiScale = p.getInt("look_scale", Look.DEFAULT_SCALE).coerceIn(0, Look.SCALES.lastIndex)
         // T-212: missing key = Tivi-Inc (today's look); nothing is written until the user picks a style
         Look.styleIdx = StyleLogic.sanitize(p.getInt(StyleLogic.KEY, StyleLogic.IPVIO))
+        Look.guideBg = Look.guideShade(p.getInt("look_guide_bg", Look.GUIDE_BG_DEFAULT), Look.GUIDE_BG_DEFAULT)
+        Look.guideBox = Look.guideShade(p.getInt("look_guide_box", Look.GUIDE_BOX_DEFAULT), Look.GUIDE_BOX_DEFAULT)
     }
 
     /** T-212: stores the chosen style id only. [applyStyle] also writes the style's settings. */
@@ -276,6 +278,13 @@ object AppSettings {
         Look.uiScale = scale.coerceIn(0, Look.SCALES.lastIndex)
         prefs(c).edit().putInt("look_accent", Look.accentIdx).putInt("look_custom", Look.custom).putInt("look_custom2", Look.custom2).putInt("look_bg", Look.bgIdx).putInt("look_ver", 7)
             .putInt("look_motion", Look.motionChoice).putInt("look_scale", Look.uiScale).apply()
+    }
+
+    /** TV Guide page background and the color of its group and program boxes. */
+    fun setGuideTheme(c: Context, bg: Int, box: Int) {
+        Look.guideBg = Look.guideShade(bg, Look.GUIDE_BG_DEFAULT)
+        Look.guideBox = Look.guideShade(box, Look.GUIDE_BOX_DEFAULT)
+        prefs(c).edit().putInt("look_guide_bg", Look.guideBg).putInt("look_guide_box", Look.guideBox).apply()
     }
 
     fun setTz(c: Context, mode: Int) {
