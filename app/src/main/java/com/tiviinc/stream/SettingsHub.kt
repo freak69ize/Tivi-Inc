@@ -1063,7 +1063,7 @@ private fun DesignPage(ctx: Context) {
             }
         }
     }
-    Hint("Background color is the TV Guide page. Box color is the group list and the program boxes.")
+    Hint("Background color is the TV Guide page. Box color is the group list, the program boxes, the program details at the top, and the area around the guide.")
 
     }
     if (tab == 2) {

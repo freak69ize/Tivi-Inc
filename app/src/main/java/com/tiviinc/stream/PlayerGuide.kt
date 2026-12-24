@@ -357,7 +357,7 @@ fun Guide(
                 }
             }
             Spacer(Modifier.width(12.dp))
-            BoxWithConstraints(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(DS.RadiusL)).background(Color(0x0AFFFFFF)).padding(horizontal = 8.dp, vertical = 6.dp)) {
+            BoxWithConstraints(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(DS.RadiusL)).background(guideBox).padding(horizontal = 8.dp, vertical = 6.dp)) {
                 val vm = ((maxWidth - 208.dp).value / dpm).toInt().coerceAtLeast(40)
                 SideEffect { if (viewMin != vm) viewMin = vm }
                 // T-224h (V10): on touch a horizontal drag moves the time window (to the right = earlier)
@@ -516,7 +516,7 @@ private fun GuideDetailPanel(sel: EpgEntry?, ch: Item?, nowSec: Long, modifier: 
     }
     val e: EpgEntry? = sel ?: loaded?.let { Epg.current(it) }
     Row(
-        modifier.clip(shape).background(Color(0x0FFFFFFF)).border(1.dp, DS.Overlay1, shape).padding(horizontal = 18.dp, vertical = 12.dp),
+        modifier.clip(shape).background(Color(0xFF000000.toInt() or Look.guideBox)).border(1.dp, DS.Overlay1, shape).padding(horizontal = 18.dp, vertical = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(20.dp)
     ) {
         Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(5.dp)) {
