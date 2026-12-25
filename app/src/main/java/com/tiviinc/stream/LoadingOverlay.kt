@@ -6,6 +6,7 @@ import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -35,6 +36,8 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -113,7 +116,12 @@ fun PlaylistLoadingOverlay() {
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             // The animated mark plays as recorded. No extra spin. The wordmark stays under it.
-            UpdateLogoGif(Modifier.fillMaxWidth(0.72f).aspectRatio(16f / 9f))
+            Image(
+                painter = painterResource(R.drawable.ti_mark),
+                contentDescription = null,
+                modifier = Modifier.fillMaxWidth(0.46f).aspectRatio(1f),
+                contentScale = ContentScale.Fit
+            )
             Spacer(Modifier.height(16.dp))
             BrandWordmark(Modifier.height(34.dp))
             Spacer(Modifier.height(40.dp))

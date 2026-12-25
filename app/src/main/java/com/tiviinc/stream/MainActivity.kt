@@ -1100,5 +1100,7 @@ private fun AppContent() {
                 if (ch != null) { top = null; browse = null; cats = null; start(ch, ch.title, ch.url) }
             }
         }
+        // Settings → Playlists: the loading page covers the app, then the playlists page is still underneath
+        if (PlaylistStore.fullScreenReload) PlaylistLoadingOverlay()
     }
 }

@@ -20,6 +20,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.yield
 import okhttp3.Call
 import okhttp3.Request
 import org.json.JSONArray
@@ -2624,6 +2625,65 @@ object PlaylistStore {
     /** Address of the playlist that [refreshOtherNow] is reloading right now (null = none). */
     var reloadingOther by mutableStateOf<String?>(null)
         private set
+
+    /** Settings → Playlists: keep the loading page up, then leave the playlists page where it was. */
+    private var reloadScreens = 0
+
+    private fun openReloadScreen() {
+        reloadScreens++
+        fullScreenReload = true
+    }
+
+    private fun closeReloadScreen() {
+        reloadScreens = (reloadScreens - 1).coerceAtLeast(0)
+        fullScreenReload = reloadScreens > 0
+    }
+
+    /** "Neu laden" and "Aktive Playlist neu laden". */
+    fun reloadForSettings(c: Context) {
+        val app = c.applicationContext
+        val u = savedUrl(app) ?: return
+        openReloadScreen()
+        switchScope.launch {
+            try {
+                yield()
+                load(app, u, false)
+                while (loading) delay(50)
+            } finally {
+                closeReloadScreen()
+            }
+        }
+    }
+
+    /** "Playlist komplett neu laden". */
+    fun reloadFromScratchForSettings(c: Context) {
+        val app = c.applicationContext
+        openReloadScreen()
+        switchScope.launch {
+            try {
+                yield()
+                reloadFromScratch(app)
+                while (loading) delay(50)
+            } finally {
+                closeReloadScreen()
+            }
+        }
+    }
+
+    /** "Neu laden" on a playlist that is not the main list, with the same loading page. */
+    fun reloadOtherForSettings(c: Context, i: Int) {
+        val app = c.applicationContext
+        openReloadScreen()
+        switchScope.launch {
+            try {
+                yield()
+                refreshOtherNow(app, i)
+                while (reloadingOther != null || loading) delay(50)
+            } finally {
+                closeReloadScreen()
+            }
+        }
+    }
 
     /** "Reload" on a playlist that is not the main list (T-048): see [refreshOtherNow]. */
     fun reloadOtherAsync(c: Context, i: Int) {

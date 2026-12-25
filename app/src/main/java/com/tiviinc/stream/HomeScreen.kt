@@ -949,25 +949,8 @@ fun HomeScreen(
         movieG.entries.take(12).forEach { (g, _) -> ids.add("g:$g") }
         Devine.noteRows(ctx, ids)
     }
-    fun runFullReload(block: suspend () -> Boolean) {
-        PlaylistStore.fullScreenReload = true
-        scope.launch {
-            val ok = try {
-                block()
-            } catch (_: Exception) {
-                false
-            }
-            if (PlaylistStore.loading) snapshotFlow { PlaylistStore.loading }.first { !it }
-            PlaylistStore.fullScreenReload = false
-            if (ok && PlaylistStore.error == null) onTab(
-                SettingsLogic.resolveStartTab(General.startTab, AppSettings.menuOrder.toList(), AppSettings.menuHidden.toList())
-            )
-        }
-    }
-    val reload: () -> Unit = {
-        PlaylistStore.savedUrl(ctx)?.let { u -> runFullReload { PlaylistStore.load(ctx, u, false) } }
-    }
-    val reloadFromScratch: () -> Unit = { runFullReload { PlaylistStore.reloadFromScratch(ctx) } }
+    val reload: () -> Unit = { PlaylistStore.reloadForSettings(ctx) }
+    val reloadFromScratch: () -> Unit = { PlaylistStore.reloadFromScratchForSettings(ctx) }
 
     // Round 17b (Cinematic Remake): background and info follow the selected title once the big picture has scrolled away
     // T-070: "Weak device" without the background picture: Home, Movies and Series then scroll like Favorites and My list
@@ -1357,8 +1340,6 @@ fun HomeScreen(
             { id -> scope.launch { states.getOrNull(id)?.scrollToItem(0) }; onTab(id) },
             Modifier.align(SidebarPrefs.align()).graphicsLayer { alpha = 1f - calmA() }, sideFocus
         ) { inSidebar = it }
-        // Settings → Playlists reload: the full loading page, over the sidebar, until the load ends
-        if (PlaylistStore.fullScreenReload) PlaylistLoadingOverlay()
     }
 }
 

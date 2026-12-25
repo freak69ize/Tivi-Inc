@@ -4,6 +4,7 @@ import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusGroup
@@ -23,6 +24,8 @@ import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusDirection
@@ -458,7 +461,12 @@ fun Sidebar(tab: Int, onTab: (Int) -> Unit, modifier: Modifier, activeFocus: Foc
 @Composable
 private fun SidebarWordmark() {
     Box(Modifier.fillMaxWidth().height(dpx(76)), contentAlignment = Alignment.Center) {
-        SidebarLogoGif(Modifier.fillMaxSize())
+        Image(
+            painter = painterResource(R.drawable.ti_mark),
+            contentDescription = null,
+            modifier = Modifier.fillMaxHeight().aspectRatio(1f),
+            contentScale = ContentScale.Fit
+        )
     }
 }
 
