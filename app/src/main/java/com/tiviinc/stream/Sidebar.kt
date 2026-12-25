@@ -422,10 +422,10 @@ fun Sidebar(tab: Int, onTab: (Int) -> Unit, modifier: Modifier, activeFocus: Foc
                     drawLine(DS.Hairline, Offset(x, 0f), Offset(x, size.height), 1f)
                 }
                 .then(group)
-                .padding(start = dpx(16), end = dpx(16), top = dpx(22))
+                .padding(start = dpx(16), end = dpx(16), top = dpx(40))
         ) {
             SidebarWordmark()
-            Spacer(Modifier.height(dpx(34)))
+            Spacer(Modifier.height(dpx(8)))
             // T-224d (H2): on touch the entries scroll (all of them are about 830 design px, a phone has about 750) and the
             // phone-search entry is left out; TV keeps the fixed column with the entry at the very bottom
             Column(

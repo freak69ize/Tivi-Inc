@@ -53,7 +53,7 @@ internal fun ViewPage(ctx: Context, live: Boolean = false) {
     if (!live) Hint(
         when (tab) {
             0 -> "Karten: So sehen einzelne Filme und Serien in den Listen aus (Poster oder breites Bild, Größe, Infos)."
-            1 -> "Seitenleiste: Das Menü am Rand mit Startseite, Filme, Serien und Live TV. Du kannst sie links, rechts oder oben anzeigen."
+            1 -> "Seitenleiste: Das Menü am Rand mit Startseite, Filme, Serien und Live TV."
             2 -> "Raster: Wie viele Spalten und Zeilen die Rasteransicht (zum Beispiel „Alle Filme“) zeigt."
             3 -> "Startseite: Aussehen der ersten Seite nach dem Start. Welche Reihen erscheinen, stellst du über „Startseite anpassen“ ein."
             else -> "Kategorien: Die Ordner deines Anbieters oder automatische Genres und ihre Darstellung."
@@ -243,11 +243,11 @@ private fun SidebarTab(ctx: Context) {
         }
     }) {
         Text("Position", color = Muted, fontSize = 15.sp)
-        Chips(SidebarPrefs.POS_NAMES, SidebarPrefs.pos, hPos) { SidebarPrefs.set(ctx, pos = it) }
+        Chips(listOf("Links"), 0, hPos) { SidebarPrefs.set(ctx, pos = SidebarPrefs.LEFT) }
         ToggleRow("Immer mit Text", "Aus: nur Symbole, die Texte erscheinen beim Hineingehen. An: Symbole und Texte sind immer zu sehen (braucht mehr Platz).", SidebarPrefs.labels) {
             SidebarPrefs.set(ctx, labels = it)
         }
-        Hint("Zurück bringt dich jederzeit in die Seitenleiste – auch wenn sie rechts oder oben steht.")
+        Hint("Zurück bringt dich jederzeit in die Seitenleiste.")
     }
 }
 

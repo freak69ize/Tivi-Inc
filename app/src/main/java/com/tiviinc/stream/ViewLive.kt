@@ -182,7 +182,7 @@ private fun LiveControls(ctx: Context) {
                 LRow("Beim Markieren", listOf("Infos auf dem Poster", "Breites Szenenbild"), General.previewStyle) { General.setPreviewStyle(ctx, it) }
             }
             1 -> {
-                LRow("Position", SidebarPrefs.POS_NAMES, SidebarPrefs.pos) { SidebarPrefs.set(ctx, pos = it) }
+                LRow("Position", listOf("Links"), 0) { SidebarPrefs.set(ctx, pos = SidebarPrefs.LEFT) }
                 LRow("Texte", listOf("Immer zeigen", "Nur Symbole"), if (SidebarPrefs.labels) 0 else 1) { SidebarPrefs.set(ctx, labels = it == 0) }
             }
             2 -> {
