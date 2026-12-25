@@ -949,22 +949,25 @@ fun HomeScreen(
         movieG.entries.take(12).forEach { (g, _) -> ids.add("g:$g") }
         Devine.noteRows(ctx, ids)
     }
-    fun finishPlaylistReload(ok: Boolean) {
-        PlaylistStore.fullScreenReload = false
-        if (ok && PlaylistStore.error == null) onTab(
-            SettingsLogic.resolveStartTab(General.startTab, AppSettings.menuOrder.toList(), AppSettings.menuHidden.toList())
-        )
-    }
-    val reload: () -> Unit = {
-        PlaylistStore.savedUrl(ctx)?.let { u ->
-            PlaylistStore.fullScreenReload = true
-            scope.launch { finishPlaylistReload(PlaylistStore.load(ctx, u, false)) }
+    fun runFullReload(block: suspend () -> Boolean) {
+        PlaylistStore.fullScreenReload = true
+        scope.launch {
+            val ok = try {
+                block()
+            } catch (_: Exception) {
+                false
+            }
+            if (PlaylistStore.loading) snapshotFlow { PlaylistStore.loading }.first { !it }
+            PlaylistStore.fullScreenReload = false
+            if (ok && PlaylistStore.error == null) onTab(
+                SettingsLogic.resolveStartTab(General.startTab, AppSettings.menuOrder.toList(), AppSettings.menuHidden.toList())
+            )
         }
     }
-    val reloadFromScratch: () -> Unit = {
-        PlaylistStore.fullScreenReload = true
-        scope.launch { finishPlaylistReload(PlaylistStore.reloadFromScratch(ctx)) }
+    val reload: () -> Unit = {
+        PlaylistStore.savedUrl(ctx)?.let { u -> runFullReload { PlaylistStore.load(ctx, u, false) } }
     }
+    val reloadFromScratch: () -> Unit = { runFullReload { PlaylistStore.reloadFromScratch(ctx) } }
 
     // Round 17b (Cinematic Remake): background and info follow the selected title once the big picture has scrolled away
     // T-070: "Weak device" without the background picture: Home, Movies and Series then scroll like Favorites and My list
@@ -1090,8 +1093,6 @@ fun HomeScreen(
             // T-347 (#387): reload with the list on screen: a thin progress line at the top
             if (all.isNotEmpty() && !PlaylistStore.fullScreenReload) HomeReloadBar(Modifier.align(Alignment.TopCenter))
             when {
-                // Reload started from Settings → Playlists: the full loading screen, then the chosen start page
-                PlaylistStore.fullScreenReload -> PlaylistLoadingOverlay()
                 // Download/parse without a shown list: loading screen with progress (and possibly language selection)
                 // On the settings tab only when a language choice is waiting: a mode switch re-parses the stored copy (heavy)
                 // and would otherwise unmount the settings, which then reopen on their first page
@@ -1356,6 +1357,8 @@ fun HomeScreen(
             { id -> scope.launch { states.getOrNull(id)?.scrollToItem(0) }; onTab(id) },
             Modifier.align(SidebarPrefs.align()).graphicsLayer { alpha = 1f - calmA() }, sideFocus
         ) { inSidebar = it }
+        // Settings → Playlists reload: the full loading page, over the sidebar, until the load ends
+        if (PlaylistStore.fullScreenReload) PlaylistLoadingOverlay()
     }
 }
 
