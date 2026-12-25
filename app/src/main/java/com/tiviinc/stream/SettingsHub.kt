@@ -188,7 +188,7 @@ internal object SettingsGroups {
 
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
-fun SettingsHub(onAdd: () -> Unit, reload: () -> Unit) {
+fun SettingsHub(onAdd: () -> Unit, reload: () -> Unit, reloadFromScratch: () -> Unit = reload) {
     val ctx = LocalContext.current
     var page by remember { mutableIntStateOf(-1) }
     var last by remember { mutableIntStateOf(0) }
@@ -310,7 +310,7 @@ fun SettingsHub(onAdd: () -> Unit, reload: () -> Unit) {
                 6 -> AudioPage(ctx)
                 7 -> FilterPage(ctx)
                 8 -> LivePage(ctx)
-                9 -> PlaylistPage(ctx, onAdd, reload) { go(7) }
+                9 -> PlaylistPage(ctx, onAdd, reload, reloadFromScratch) { go(7) }
                 10 -> ProfilesPage(ctx) { go(-1) }
                 SettingsNav.API_KEYS -> ApiKeysPage(ctx)
                 12 -> ParentalPage(ctx) { go(-1) }
@@ -1650,7 +1650,7 @@ private fun LivePage(ctx: Context) {
 }
 
 @Composable
-private fun PlaylistPage(ctx: Context, onAdd: () -> Unit, reload: () -> Unit, onFilter: () -> Unit) {
+private fun PlaylistPage(ctx: Context, onAdd: () -> Unit, reload: () -> Unit, reloadFromScratch: () -> Unit, onFilter: () -> Unit) {
     val scope = rememberCoroutineScope()
     // Index of the playlist in the edit window (-1 = closed)
     var editing by remember { mutableIntStateOf(-1) }
@@ -1728,7 +1728,7 @@ private fun PlaylistPage(ctx: Context, onAdd: () -> Unit, reload: () -> Unit, on
     PlaylistStore.refreshError?.let { Text(Lang.tr("Aktualisierung fehlgeschlagen: {0}").replace("{0}", Lang.tr(it)), color = DS.Error, fontSize = 15.sp, raw = true) }
     // Stored list broken or incomplete (e.g. a cut-off download): forget everything stored and download it again
     if (PlaylistStore.lists.isNotEmpty()) {
-        ConfirmPill("Playlist komplett neu laden") { scope.launch { PlaylistStore.reloadFromScratch(ctx) } }
+        ConfirmPill("Playlist komplett neu laden") { reloadFromScratch() }
         PillButton("Mit Handy bearbeiten", light = true) { phoneEdit = true }
         Hint("Verwirft alles, was für die aktive Playlist gespeichert ist, und lädt sie neu vom Anbieter. Hilft, wenn Kategorien oder Sender fehlen. Name, Backup-Server und Sprachauswahl bleiben erhalten.")
     }

@@ -949,7 +949,22 @@ fun HomeScreen(
         movieG.entries.take(12).forEach { (g, _) -> ids.add("g:$g") }
         Devine.noteRows(ctx, ids)
     }
-    val reload: () -> Unit = { PlaylistStore.savedUrl(ctx)?.let { u -> scope.launch { PlaylistStore.load(ctx, u, false) } } }
+    fun finishPlaylistReload(ok: Boolean) {
+        PlaylistStore.fullScreenReload = false
+        if (ok && PlaylistStore.error == null) onTab(
+            SettingsLogic.resolveStartTab(General.startTab, AppSettings.menuOrder.toList(), AppSettings.menuHidden.toList())
+        )
+    }
+    val reload: () -> Unit = {
+        PlaylistStore.savedUrl(ctx)?.let { u ->
+            PlaylistStore.fullScreenReload = true
+            scope.launch { finishPlaylistReload(PlaylistStore.load(ctx, u, false)) }
+        }
+    }
+    val reloadFromScratch: () -> Unit = {
+        PlaylistStore.fullScreenReload = true
+        scope.launch { finishPlaylistReload(PlaylistStore.reloadFromScratch(ctx)) }
+    }
 
     // Round 17b (Cinematic Remake): background and info follow the selected title once the big picture has scrolled away
     // T-070: "Weak device" without the background picture: Home, Movies and Series then scroll like Favorites and My list
@@ -1073,8 +1088,10 @@ fun HomeScreen(
             val pivotHere = remember(tab, rowPivot) { PivotSpec(rowPivot) { states[tab.coerceIn(0, states.lastIndex)] } }
             val keepSettings = AddFlowLogic.keepsSettingsPage(tab, PlaylistStore.lists.isNotEmpty())
             // T-347 (#387): reload with the list on screen: a thin progress line at the top
-            if (all.isNotEmpty()) HomeReloadBar(Modifier.align(Alignment.TopCenter))
+            if (all.isNotEmpty() && !PlaylistStore.fullScreenReload) HomeReloadBar(Modifier.align(Alignment.TopCenter))
             when {
+                // Reload started from Settings → Playlists: the full loading screen, then the chosen start page
+                PlaylistStore.fullScreenReload -> PlaylistLoadingOverlay()
                 // Download/parse without a shown list: loading screen with progress (and possibly language selection)
                 // On the settings tab only when a language choice is waiting: a mode switch re-parses the stored copy (heavy)
                 // and would otherwise unmount the settings, which then reopen on their first page
@@ -1320,7 +1337,7 @@ fun HomeScreen(
                         }
                         else -> {
                             item(key = "settop") { header(Modifier) }
-                            item(key = "settings") { SettingsHub(onAdd, reload) }
+                            item(key = "settings") { SettingsHub(onAdd, reload, reloadFromScratch) }
                         }
                     }
                 } }

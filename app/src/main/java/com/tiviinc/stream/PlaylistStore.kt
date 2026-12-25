@@ -307,6 +307,8 @@ object PlaylistStore {
     fun reportRefreshError(msg: String) { refreshError = msg }
     /** true while downloading or parsing (not during fast reading of the cache) – then show the loading screen. */
     var heavy by mutableStateOf(false)
+    /** Settings → Playlists reload: keep the full loading screen up until the load ends. */
+    var fullScreenReload by mutableStateOf(false)
     /** T-305: the running load continues after the system ended the app (attempt 2 or later): lean mode, other work waits longer. */
     @Volatile var leanResume = false
         private set
