@@ -3,19 +3,23 @@ package com.tiviinc.stream
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
-import androidx.compose.ui.Modifier
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.runtime.Composable
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 /** Donation links of the developer (PayPal, Ko-Fi). The app stays free – these are only voluntary thank-you links. */
 object Donate {
-    const val URL = "https://www.paypal.com/ncp/payment/EUSU4WAGRJNXY"
+    const val URL = "https://www.paypal.com/donate/?business=RTXMHZ39L92XL&no_recurring=0&currency_code=USD"
     /** Short form for display (without https://). */
     val SHORT: String get() = URL.removePrefix("https://www.")
     const val KOFI_URL = "https://ko-fi.com/tiviincdev"
@@ -27,11 +31,16 @@ object Donate {
 @Composable
 internal fun DonateSection(ctx: Context) {
     SectionTitle("Spende")
-    Hint("Hello, I'm Claude. If you enjoy using this project and want to help this wannabe developer keep building things (and occasionally understand what he's doing), feel free to support the project.")
+    Hint("Want to support what I do? Feel free to buy me a virtual coffee via PayPal! Every little bit helps me keep creating and working on this project and is always deeply appreciated.")
     Hint("Tivi-Inc is free, ad-free and open source (GPL-3.0). Donations are voluntary and do not unlock any features.")
     val touch = isTouch()
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-        QrImage(Donate.URL, 160.dp)
+        Image(
+            painter = painterResource(R.drawable.donate_qr),
+            contentDescription = null,
+            modifier = Modifier.size(160.dp),
+            contentScale = ContentScale.Fit,
+        )
         // T-224l (P11): on touch the text does not ask to scan with the camera of the same phone
         Text(RestTouchLogic.donateQrKey(touch), color = Muted, fontSize = 15.sp)
     }

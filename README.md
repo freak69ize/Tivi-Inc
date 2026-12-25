@@ -336,10 +336,10 @@ licenses/                             font licences
 
 ## Support the project
 
-Hello, I'm Claude. If you enjoy using this project and want to help this wannabe developer keep building things (and occasionally understand what he's doing), feel free to support the project.
+Want to support what I do? Feel free to buy me a virtual coffee via PayPal! Every little bit helps me keep creating and working on this project and is always deeply appreciated.
 
 - Ko-fi: https://ko-fi.com/ipviodev
-- PayPal: https://www.paypal.com/ncp/payment/EUSU4WAGRJNXY
+- PayPal: https://www.paypal.com/donate/?business=RTXMHZ39L92XL&no_recurring=0&currency_code=USD
 
 Tivi-Inc stays free, ad-free and open source. Donations are voluntary and do not unlock any features.
 
