@@ -48,6 +48,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -445,31 +446,89 @@ fun Sidebar(tab: Int, onTab: (Int) -> Unit, modifier: Modifier, activeFocus: Foc
     }
 }
 
-/** Centered Tivi-Inc wordmark. Tivi stays white; Inc follows the theme accent. Sized to the bar, up to 76 dp tall. */
+/**
+ * Centered TI logo above Home. Plays the GIF's own frames. No extra motion.
+ *
+ * Previous text wordmark, kept so it can be restored:
+ * BoxWithConstraints(Modifier.fillMaxWidth().height(dpx(76)), contentAlignment = Alignment.Center) measured
+ * "Tivi-Inc" in FontWeight.Black, starting at 56 dp and shrinking by 2 dp until it fit the bar (floor 18 dp).
+ * Then a Row: Text("Tivi", Color.White, that size, FontWeight.Black, raw = true) and
+ * Text("-Inc", Accent1, that size, FontWeight.Black, raw = true).
+ */
 @Composable
 private fun SidebarWordmark() {
-    val measurer = rememberTextMeasurer()
-    val density = LocalDensity.current
-    BoxWithConstraints(Modifier.fillMaxWidth().height(dpx(76)), contentAlignment = Alignment.Center) {
-        val maxW = constraints.maxWidth.toFloat()
-        val style = TextStyle(fontWeight = FontWeight.Black)
-        var px = with(density) { dpx(56).toPx() }
-        fun laid(sizePx: Float) = measurer.measure(
-            androidx.compose.ui.text.AnnotatedString("Tivi-Inc"),
-            style.copy(fontSize = with(density) { sizePx.toSp() }),
-            maxLines = 1
-        )
-        var hit = laid(px)
-        while (px > with(density) { 18.dp.toPx() } && hit.size.width > maxW) {
-            px -= with(density) { 2.dp.toPx() }
-            hit = laid(px)
-        }
-        val ts = with(density) { px.toSp() }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Tivi", color = Color.White, fontSize = ts, fontWeight = FontWeight.Black, maxLines = 1, raw = true)
-            Text("-Inc", color = Accent1, fontSize = ts, fontWeight = FontWeight.Black, maxLines = 1, raw = true)
-        }
+    Box(Modifier.fillMaxWidth().height(dpx(76)), contentAlignment = Alignment.Center) {
+        SidebarLogoGif(Modifier.fillMaxSize())
     }
+}
+
+/** Animated TI mark for the sidebar. Transparent GIF, centered in the wordmark slot. */
+@Composable
+private fun SidebarLogoGif(modifier: Modifier = Modifier) {
+    AndroidView(
+        modifier = modifier,
+        factory = { ctx ->
+            android.widget.ImageView(ctx).apply {
+                scaleType = android.widget.ImageView.ScaleType.FIT_CENTER
+                setBackgroundColor(android.graphics.Color.TRANSPARENT)
+                val drawable = runCatching { sidebarLogoDrawable(ctx) }.getOrNull()
+                if (drawable != null) {
+                    if (drawable is SidebarGifDrawable) setLayerType(android.view.View.LAYER_TYPE_SOFTWARE, null)
+                    setImageDrawable(drawable)
+                    (drawable as? android.graphics.drawable.Animatable)?.start()
+                }
+            }
+        },
+        update = { view ->
+            val running = view.drawable as? android.graphics.drawable.Animatable ?: return@AndroidView
+            if (!running.isRunning) running.start()
+        }
+    )
+}
+
+private fun sidebarLogoDrawable(ctx: android.content.Context): android.graphics.drawable.Drawable {
+    if (android.os.Build.VERSION.SDK_INT >= 28) {
+        val src = android.graphics.ImageDecoder.createSource(ctx.resources, R.raw.sidebar_logo)
+        return android.graphics.ImageDecoder.decodeDrawable(src)
+    }
+    return SidebarGifDrawable(ctx, R.raw.sidebar_logo)
+}
+
+/** GIF playback for devices older than Android 9. */
+private class SidebarGifDrawable(ctx: android.content.Context, resId: Int) : android.graphics.drawable.Drawable(), android.graphics.drawable.Animatable {
+    private val movie: android.graphics.Movie
+    private var start = 0L
+    private var running = false
+
+    init {
+        val bytes = ctx.resources.openRawResource(resId).use { it.readBytes() }
+        movie = android.graphics.Movie.decodeByteArray(bytes, 0, bytes.size)
+    }
+
+    override fun draw(canvas: android.graphics.Canvas) {
+        val widthPx = movie.width().coerceAtLeast(1)
+        val heightPx = movie.height().coerceAtLeast(1)
+        val now = android.os.SystemClock.uptimeMillis()
+        if (start == 0L) start = now
+        val dur = movie.duration().takeIf { it > 0 } ?: 1000
+        if (running) movie.setTime(((now - start) % dur).toInt())
+        val b = bounds
+        val scale = kotlin.math.min(b.width().toFloat() / widthPx, b.height().toFloat() / heightPx)
+        canvas.save()
+        canvas.translate(b.left + (b.width() - widthPx * scale) / 2f, b.top + (b.height() - heightPx * scale) / 2f)
+        canvas.scale(scale, scale)
+        movie.draw(canvas, 0f, 0f)
+        canvas.restore()
+        if (running) invalidateSelf()
+    }
+
+    override fun setAlpha(alpha: Int) {}
+    override fun setColorFilter(colorFilter: android.graphics.ColorFilter?) {}
+    @Suppress("OVERRIDE_DEPRECATION")
+    override fun getOpacity(): Int = android.graphics.PixelFormat.TRANSLUCENT
+    override fun start() { running = true; start = 0L; invalidateSelf() }
+    override fun stop() { running = false }
+    override fun isRunning(): Boolean = running
 }
 
 /** "Phone search" button: opens the card with the QR code (see [RemoteOverlay]). */
