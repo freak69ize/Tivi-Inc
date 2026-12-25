@@ -101,10 +101,7 @@ fun PlaylistLoadingOverlay() {
     val showHint = LoadFun.stage(elapsed) >= 3 && !hintClosed && !PlaylistStore.askRequested
 
     Box(
-        Modifier.fillMaxSize().background(
-            // subtle vignette: center slightly lighter, edges darker – no colored glow
-            Brush.radialGradient(listOf(lerp(Bg, Color.White, 0.035f), lerp(Bg, Color.Black, 0.45f)), radius = 1500f)
-        ).focusRequester(holder).focusable(),
+        Modifier.fillMaxSize().background(Color.Black).focusRequester(holder).focusable(),
         contentAlignment = Alignment.Center
     ) {
         // T-224c (touch): the column scrolls, so the slow-load hint and its buttons cannot be pushed off a 360 dp high screen
@@ -116,7 +113,7 @@ fun PlaylistLoadingOverlay() {
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             // The animated mark plays as recorded. No extra spin. The wordmark stays under it.
-            UpdateLogoGif(Modifier.size(280.dp))
+            UpdateLogoGif(Modifier.fillMaxWidth(0.72f).aspectRatio(16f / 9f))
             Spacer(Modifier.height(16.dp))
             BrandWordmark(Modifier.height(34.dp))
             Spacer(Modifier.height(40.dp))
