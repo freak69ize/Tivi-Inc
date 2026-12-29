@@ -219,8 +219,20 @@ object Recorder {
     }
 
     fun delete(c: Context, f: RecFile) {
-        deleteQuiet(c, f)
-        Devine.dropRecording(f.docUri ?: fileUrl(f.file))
+        val app = c.applicationContext
+        deleteQuiet(app, f)
+        val name = f.file.name
+        if (name.endsWith(".ts")) {
+            for (d in dirs(app)) {
+                val file = File(d, name)
+                if (file.isFile) {
+                    runCatching { file.delete() }
+                    runCatching { metaFile(file).delete() }
+                }
+            }
+            deleteNamed(app, name)
+        }
+        Devine.dropRecording(f.docUri ?: runCatching { fileUrl(f.file) }.getOrDefault(""))
         revision++
     }
 
@@ -233,30 +245,33 @@ object Recorder {
 
     /**
      * Removes one recording from the device and from the lists.
-     * Matches the card address, then the file name, so a listing that comes back with a different URI still hits the same file.
+     * Used by Live TV and the External page so both delete the same file.
      */
     fun deleteByUrl(c: Context, url: String) {
         if (url.isBlank()) return
         val name = fileNameOf(url)
-        active.filter { it.docUri == url || fileUrl(it.file) == url || (name != null && it.name == name) }.forEach { stop(c, it) }
+        val hits = runCatching { list(c) }.getOrDefault(emptyList()).filter { owns(it, url) || (name != null && it.file.name == name) }
+        if (hits.isNotEmpty()) {
+            hits.forEach { delete(c, it) }
+            return
+        }
         deleteAddress(c, url)
         if (name != null) {
             for (d in dirs(c)) {
-                val f = File(d, name)
-                if (f.isFile) {
-                    runCatching { f.delete() }
-                    runCatching { metaFile(f).delete() }
+                val file = File(d, name)
+                if (file.isFile) {
+                    runCatching { file.delete() }
+                    runCatching { metaFile(file).delete() }
                 }
             }
+            deleteNamed(c, name)
         }
-        val hits = runCatching { list(c) }.getOrDefault(emptyList()).filter { owns(it, url) || (name != null && it.file.name == name) }
-        hits.forEach { deleteQuiet(c, it) }
         Devine.dropRecording(url)
         revision++
     }
 
     private fun deleteQuiet(c: Context, f: RecFile) {
-        active.firstOrNull { same(f, it) }?.let { stop(c, it) }
+        active.filter { same(f, it) || (f.file.name.isNotEmpty() && it.name == f.file.name) }.forEach { stop(c, it) }
         if (f.docUri != null) {
             val uri = Uri.parse(f.docUri)
             if (!runCatching { DocumentsContract.deleteDocument(c.contentResolver, uri) }.getOrDefault(false)) {
@@ -271,6 +286,20 @@ object Recorder {
         } else {
             runCatching { f.file.delete() }
             runCatching { metaFile(f.file).delete() }
+        }
+    }
+
+    /** Deletes a recording in the chosen folder by its file name, even if the stored address no longer matches. */
+    private fun deleteNamed(c: Context, name: String) {
+        val tree = storageTree(c) ?: return
+        val root = runCatching { DocumentsContract.getTreeDocumentId(tree) }.getOrNull() ?: return
+        val json = name.removeSuffix(".ts") + ".json"
+        for (k in treeChildren(c, tree, root)) {
+            if (k.name != name && k.name != json) continue
+            val uri = DocumentsContract.buildDocumentUriUsingTree(tree, k.id)
+            if (!runCatching { DocumentsContract.deleteDocument(c.contentResolver, uri) }.getOrDefault(false)) {
+                runCatching { c.contentResolver.delete(uri, null, null) }
+            }
         }
     }
 

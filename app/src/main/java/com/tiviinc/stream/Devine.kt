@@ -33,8 +33,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import kotlinx.coroutines.*
 import org.json.JSONArray
 import org.json.JSONObject
@@ -618,50 +616,49 @@ fun DevineFolderRow(folder: Devine.Folder, onOpen: (Item) -> Unit, upReq: FocusR
     )
 }
 
-/** Recordings from live channels. Long press asks before the file is deleted. */
+/** Recordings from live channels. Long press opens Löschen, which removes the file and the card. */
 @Composable
 fun RecordingsRow(onOpen: (Item) -> Unit) {
     val ctx = LocalContext.current
     val rev = Recorder.revision
     val running = Recorder.active.size
-    val items by produceState<List<Item>?>(null, rev, running) {
-        value = withContext(Dispatchers.IO) { Recorder.list(ctx).map { Recorder.itemOf(it) } }
+    val loaded by produceState<List<Pair<Item, Recorder.RecFile>>?>(null, rev, running) {
+        value = withContext(Dispatchers.IO) { Recorder.list(ctx).map { Recorder.itemOf(it) to it } }
     }
-    var pending by remember { mutableStateOf<Item?>(null) }
     var gone by remember { mutableStateOf(setOf<String>()) }
-    val style = if (General.cardArt == 1) CARD_LAND else CARD_POSTER
-    val shown = items?.filter { it.id !in gone }
-    if (shown == null || shown.isEmpty()) {
-        Column {
-            RowTitle("Recordings", null, null, raw = true, onAll = null)
-            if (shown != null) EmptyHint("No recordings yet.")
-        }
-    } else {
-        CardRow(
-            "Recordings", shown, style, onOpen, null,
-            RowStates.get("ext|rec"), raw = true, onLong = { pending = it }
-        )
+    var rows by remember { mutableStateOf<List<Pair<Item, Recorder.RecFile>>>(emptyList()) }
+    LaunchedEffect(loaded, gone) {
+        val src = loaded ?: return@LaunchedEffect
+        rows = src.filter { it.first.id !in gone }
     }
-    pending?.let { item ->
-        Dialog(onDismissRequest = { pending = null }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-            val cancel = remember { FocusRequester() }
-            LaunchedEffect(Unit) { runCatching { cancel.requestFocus() } }
-            Column(
-                Modifier.width(560.dp).clip(RoundedCornerShape(DS.RadiusPanel)).background(Surf)
-                    .border(DS.Line, DS.Hairline, RoundedCornerShape(DS.RadiusPanel)).padding(24.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp)
-            ) {
-                Text("Delete this recording?", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-                Text(item.title, color = Color.White, fontSize = 17.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, raw = true)
-                Text("This removes the file from storage.", color = Muted, fontSize = 15.sp)
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    PillButton("Delete", danger = true) {
-                        gone = gone + item.id
-                        Recorder.deleteByUrl(ctx, item.url)
-                        pending = null
-                    }
-                    PillButton("Cancel", light = true, modifier = Modifier.focusRequester(cancel)) { pending = null }
-                }
+    var pending by remember { mutableStateOf<Recorder.RecFile?>(null) }
+    val style = if (General.cardArt == 1) CARD_LAND else CARD_POSTER
+    val shown = rows.map { it.first }
+    Box(Modifier.fillMaxWidth()) {
+        if (loaded == null && shown.isEmpty()) {
+            RowTitle("Recordings", null, null, raw = true, onAll = null)
+        } else if (shown.isEmpty()) {
+            Column {
+                RowTitle("Recordings", null, null, raw = true, onAll = null)
+                EmptyHint("No recordings yet.")
+            }
+        } else {
+            CardRow(
+                "Recordings", shown, style, onOpen, null,
+                RowStates.get("ext|rec"), raw = true,
+                onLong = { item -> pending = rows.firstOrNull { it.first.id == item.id }?.second }
+            )
+        }
+        val file = pending
+        if (file != null) {
+            OptionPopup(listOf("Löschen", "Abbrechen"), -1, { pending = null }, listOf(AIcon.Close, AIcon.Left)) { i ->
+                val target = file
+                pending = null
+                if (i != 0) return@OptionPopup
+                val id = Recorder.itemOf(target).id
+                gone = gone + id
+                rows = rows.filter { it.first.id != id }
+                runCatching { Recorder.delete(ctx, target) }
             }
         }
     }
