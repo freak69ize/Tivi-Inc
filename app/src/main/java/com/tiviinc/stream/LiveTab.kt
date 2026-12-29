@@ -183,7 +183,7 @@ fun LiveTab(liveAll: List<Item>, groupsAll: Map<String, List<Item>>, favsAll: Li
     // Order: favorites, own channel lists, "New channel list", all channels, categories
     // Recordings (round 20): own category as soon as there are any
     // Reading the recordings folder (also USB storage) is file I/O: done in the background, the last result shows meanwhile
-    val recs by produceState(LiveRecCache.items, Recorder.active.size, sel == "REC") {
+    val recs by produceState(LiveRecCache.items, Recorder.active.size, Recorder.revision, sel == "REC") {
         value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { Recorder.list(ctx).map { Recorder.itemOf(it) } }
         LiveRecCache.items = value
     }
@@ -913,6 +913,7 @@ fun ChannelMenu(item: Item, inList: ChList?, onNewList: (() -> Unit)?, variants:
     // Bundled quality variants: pick one to play (best first)
     if (variants.size > 1) for (v in variants) acts.add(Triple(Lang.tr("Qualität") + ": " + (v.quality ?: v.title), AIcon.Play) { onVariant(v) })
     acts.add(Triple(if (Library.isFav(item.id)) "Aus Favoriten entfernen" else "Zu Favoriten", AIcon.Star) { Library.toggleFav(ctx, item.id) })
+    if (item.id.startsWith("rec:")) acts.add(Triple("Löschen", AIcon.Close) { Recorder.deleteByUrl(ctx, item.url) })
     // In the favorites category of the Live tab: move the channel (favShown = the favorites on screen)
     if (favShown != null) acts.addAll(favMoveActions(ctx, item, favShown))
     if (inList != null) {
