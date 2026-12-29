@@ -110,6 +110,21 @@ object Devine {
 
     fun owns(item: Item): Boolean = item.id.startsWith("devine:")
 
+    /** Drops a deleted recording from any External folder row that is still showing that file. */
+    fun dropRecording(url: String) {
+        if (url.isBlank()) return
+        val decoded = runCatching { Uri.decode(url) }.getOrDefault(url)
+        val name = runCatching { Uri.parse(url).lastPathSegment }.getOrNull()?.let { Uri.decode(it) }
+        folders.forEach { folder ->
+            val next = folder.items.filterNot { item ->
+                val u = item.url
+                u == url || runCatching { Uri.decode(u) }.getOrDefault(u) == decoded ||
+                    (name != null && name.endsWith(".ts") && (u.endsWith(name) || u.endsWith(Uri.encode(name)) || Uri.decode(u).endsWith(name)))
+            }
+            if (next.size != folder.items.size) folder.items = next
+        }
+    }
+
     fun meta(item: Item): Meta {
         val frame = find(item.id)?.logo ?: item.logo
         val wide = background(item) ?: frame
@@ -613,8 +628,9 @@ fun RecordingsRow(onOpen: (Item) -> Unit) {
         value = withContext(Dispatchers.IO) { Recorder.list(ctx).map { Recorder.itemOf(it) } }
     }
     var pending by remember { mutableStateOf<Item?>(null) }
+    var gone by remember { mutableStateOf(setOf<String>()) }
     val style = if (General.cardArt == 1) CARD_LAND else CARD_POSTER
-    val shown = items
+    val shown = items?.filter { it.id !in gone }
     if (shown == null || shown.isEmpty()) {
         Column {
             RowTitle("Recordings", null, null, raw = true, onAll = null)
@@ -639,7 +655,11 @@ fun RecordingsRow(onOpen: (Item) -> Unit) {
                 Text(item.title, color = Color.White, fontSize = 17.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, raw = true)
                 Text("This removes the file from storage.", color = Muted, fontSize = 15.sp)
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    PillButton("Delete", danger = true) { Recorder.deleteByUrl(ctx, item.url); pending = null }
+                    PillButton("Delete", danger = true) {
+                        gone = gone + item.id
+                        Recorder.deleteByUrl(ctx, item.url)
+                        pending = null
+                    }
                     PillButton("Cancel", light = true, modifier = Modifier.focusRequester(cancel)) { pending = null }
                 }
             }

@@ -219,14 +219,8 @@ object Recorder {
     }
 
     fun delete(c: Context, f: RecFile) {
-        active.firstOrNull { same(f, it) }?.let { stop(c, it) }
-        if (f.docUri != null) {
-            runCatching { DocumentsContract.deleteDocument(c.contentResolver, Uri.parse(f.docUri)) }
-            f.metaUri?.let { runCatching { DocumentsContract.deleteDocument(c.contentResolver, Uri.parse(it)) } }
-        } else {
-            runCatching { f.file.delete() }
-            runCatching { metaFile(f.file).delete() }
-        }
+        deleteQuiet(c, f)
+        Devine.dropRecording(f.docUri ?: fileUrl(f.file))
         revision++
     }
 
@@ -237,8 +231,80 @@ object Recorder {
         return Item("rec:" + key.hashCode(), Kind.MOVIE, f.title, null, url, null, "Recordings")
     }
 
+    /**
+     * Removes one recording from the device and from the lists.
+     * Matches the card address, then the file name, so a listing that comes back with a different URI still hits the same file.
+     */
     fun deleteByUrl(c: Context, url: String) {
-        list(c).firstOrNull { (it.docUri ?: fileUrl(it.file)) == url }?.let { delete(c, it) }
+        if (url.isBlank()) return
+        val name = fileNameOf(url)
+        active.filter { it.docUri == url || fileUrl(it.file) == url || (name != null && it.name == name) }.forEach { stop(c, it) }
+        deleteAddress(c, url)
+        if (name != null) {
+            for (d in dirs(c)) {
+                val f = File(d, name)
+                if (f.isFile) {
+                    runCatching { f.delete() }
+                    runCatching { metaFile(f).delete() }
+                }
+            }
+        }
+        val hits = runCatching { list(c) }.getOrDefault(emptyList()).filter { owns(it, url) || (name != null && it.file.name == name) }
+        hits.forEach { deleteQuiet(c, it) }
+        Devine.dropRecording(url)
+        revision++
+    }
+
+    private fun deleteQuiet(c: Context, f: RecFile) {
+        active.firstOrNull { same(f, it) }?.let { stop(c, it) }
+        if (f.docUri != null) {
+            val uri = Uri.parse(f.docUri)
+            if (!runCatching { DocumentsContract.deleteDocument(c.contentResolver, uri) }.getOrDefault(false)) {
+                runCatching { c.contentResolver.delete(uri, null, null) }
+            }
+            f.metaUri?.let { mu ->
+                val meta = Uri.parse(mu)
+                if (!runCatching { DocumentsContract.deleteDocument(c.contentResolver, meta) }.getOrDefault(false)) {
+                    runCatching { c.contentResolver.delete(meta, null, null) }
+                }
+            }
+        } else {
+            runCatching { f.file.delete() }
+            runCatching { metaFile(f.file).delete() }
+        }
+    }
+
+    private fun deleteAddress(c: Context, url: String) {
+        val uri = runCatching { Uri.parse(url) }.getOrNull() ?: return
+        if (uri.scheme == "content") {
+            if (!runCatching { DocumentsContract.deleteDocument(c.contentResolver, uri) }.getOrDefault(false)) {
+                runCatching { c.contentResolver.delete(uri, null, null) }
+            }
+            return
+        }
+        val path = uri.path ?: return
+        val f = File(path)
+        runCatching { f.delete() }
+        runCatching { metaFile(f).delete() }
+    }
+
+    private fun fileNameOf(url: String): String? {
+        val last = runCatching { Uri.parse(url).lastPathSegment }.getOrNull() ?: return null
+        val decoded = Uri.decode(last)
+        return decoded.takeIf { it.endsWith(".ts") }
+    }
+
+    private fun owns(f: RecFile, url: String): Boolean {
+        val own = f.docUri ?: fileUrl(f.file)
+        if (own == url) return true
+        val name = f.file.name
+        if (name.isNotEmpty()) {
+            if (url.endsWith("/$name") || url.endsWith(Uri.encode(name))) return true
+            val decoded = runCatching { Uri.decode(url) }.getOrNull()
+            if (decoded != null && decoded.endsWith("/$name")) return true
+        }
+        val path = runCatching { Uri.parse(url).path }.getOrNull() ?: return false
+        return f.docUri == null && f.file.absolutePath == File(path).absolutePath
     }
 
     /** Folder chosen in Settings > Movies. Null keeps the app storage. */
