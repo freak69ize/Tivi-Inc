@@ -15,7 +15,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.*
@@ -23,12 +25,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import kotlinx.coroutines.*
 import org.json.JSONArray
 import org.json.JSONObject
@@ -510,6 +516,21 @@ fun DevineSettingsPage(ctx: Context) {
     shown.forEach { folder ->
         FolderLine(folder, onUp = { Devine.move(ctx, folder.key, -1) }, onDown = { Devine.move(ctx, folder.key, 1) }) { Devine.remove(ctx, folder.key) }
     }
+    SectionTitle("Recordings storage")
+    Hint("Live recordings are saved in this folder and shown in the Recordings row at the bottom of the External page.")
+    var recName by remember { mutableStateOf(Recorder.storageLabel(ctx)) }
+    val recPrefer = remember { booleanArrayOf(true) }
+    val recPick = rememberLauncherForActivityResult(ChooserOpenDocumentTree(write = true) { recPrefer[0] }) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        if (Recorder.setStorage(ctx, uri)) recName = Recorder.storageLabel(ctx) ?: "Folder"
+        else AppToast.show(ctx, "This folder could not be saved.")
+    }
+    Text(recName ?: "No folder chosen yet", color = Muted, fontSize = 15.sp)
+    PillRow {
+        PillButton("Recordings storage") {
+            launchPicker(recPrefer, FileExplorerPref.pkg(ctx) != null, FileExplorerPref.failMessage(), { AppToast.show(ctx, it) }, { recPick.launch(null) }, "This device has no folder picker.")
+        }
+    }
 }
 
 @Composable
@@ -580,4 +601,48 @@ fun DevineFolderRow(folder: Devine.Folder, onOpen: (Item) -> Unit, upReq: FocusR
         RowStates.get("1|" + folder.key), headerReq, firstCard,
         raw = true, upReq = upReq, leftReq = leftReq
     )
+}
+
+/** Recordings from live channels. Long press asks before the file is deleted. */
+@Composable
+fun RecordingsRow(onOpen: (Item) -> Unit) {
+    val ctx = LocalContext.current
+    val rev = Recorder.revision
+    val running = Recorder.active.size
+    val items by produceState<List<Item>?>(null, rev, running) {
+        value = withContext(Dispatchers.IO) { Recorder.list(ctx).map { Recorder.itemOf(it) } }
+    }
+    var pending by remember { mutableStateOf<Item?>(null) }
+    val style = if (General.cardArt == 1) CARD_LAND else CARD_POSTER
+    val shown = items
+    if (shown == null || shown.isEmpty()) {
+        Column {
+            RowTitle("Recordings", null, null, raw = true, onAll = null)
+            if (shown != null) EmptyHint("No recordings yet.")
+        }
+    } else {
+        CardRow(
+            "Recordings", shown, style, onOpen, null,
+            RowStates.get("ext|rec"), raw = true, onLong = { pending = it }
+        )
+    }
+    pending?.let { item ->
+        Dialog(onDismissRequest = { pending = null }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+            val cancel = remember { FocusRequester() }
+            LaunchedEffect(Unit) { runCatching { cancel.requestFocus() } }
+            Column(
+                Modifier.width(560.dp).clip(RoundedCornerShape(DS.RadiusPanel)).background(Surf)
+                    .border(DS.Line, DS.Hairline, RoundedCornerShape(DS.RadiusPanel)).padding(24.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                Text("Delete this recording?", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                Text(item.title, color = Color.White, fontSize = 17.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, raw = true)
+                Text("This removes the file from storage.", color = Muted, fontSize = 15.sp)
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    PillButton("Delete", danger = true) { Recorder.deleteByUrl(ctx, item.url); pending = null }
+                    PillButton("Cancel", light = true, modifier = Modifier.focusRequester(cancel)) { pending = null }
+                }
+            }
+        }
+    }
 }

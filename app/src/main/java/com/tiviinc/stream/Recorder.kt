@@ -7,12 +7,18 @@ import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
+import android.net.Uri
 import android.os.Build
 import android.os.IBinder
+import android.provider.DocumentsContract
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import org.json.JSONObject
 import java.io.File
 import java.io.FileOutputStream
+import java.io.OutputStream
 import java.io.RandomAccessFile
 
 /**
@@ -24,7 +30,8 @@ import java.io.RandomAccessFile
 object Recorder {
     class Rec(
         val name: String, val channelId: String, val channel: String, val title: String, val file: File,
-        val startMs: Long, @Volatile var endAtMs: Long, val tap: LiveTap
+        val startMs: Long, @Volatile var endAtMs: Long, val tap: LiveTap,
+        val docUri: String? = null, var metaUri: String? = null
     ) {
         @Volatile var bytes = 0L
         @Volatile var running = true
@@ -33,9 +40,17 @@ object Recorder {
     }
 
     /** Finished or running recording on the storage. */
-    class RecFile(val file: File, val channel: String, val title: String, val startMs: Long, val endMs: Long, val bytes: Long, val running: Boolean, val uploaded: Boolean = false)
+    class RecFile(
+        val file: File, val channel: String, val title: String, val startMs: Long, val endMs: Long,
+        val bytes: Long, val running: Boolean, val uploaded: Boolean = false,
+        val docUri: String? = null, val metaUri: String? = null
+    )
 
     val active = mutableStateListOf<Rec>()
+
+    /** Bumps when a recording is saved, finished or deleted, so the External row reloads. */
+    var revision by mutableStateOf(0)
+        private set
 
     /** At most this long without a program end (safety in case nobody stops). */
     private const val MAX_MS = 4L * 3600_000
@@ -66,9 +81,6 @@ object Recorder {
     fun start(c: Context, ch: Item, prog: EpgEntry?, tap: LiveTap): Rec? {
         active.firstOrNull { it.channelId == ch.id && it.running }?.let { return it }
         val now = System.currentTimeMillis()
-        val dir = dir(c)
-        if (dir.usableSpace < 300L * 1024 * 1024) return null
-        // Start: beginning of the show if it is still in the buffer, otherwise from now
         val progStartMs = prog?.start?.let { it * 1000 }
         val fromTapMs = if (progStartMs != null) (progStartMs - tap.startedWall).coerceIn(tap.oldestMs(), tap.nowMs()) else tap.nowMs()
         val fromByte = if (tap.index.size() == 0) tap.start else tap.index.byteAt(fromTapMs)
@@ -76,13 +88,29 @@ object Recorder {
         val end = prog?.end?.let { it * 1000 + LiveSettings.recPad * 60_000L } ?: (now + MAX_MS)
         val title = prog?.title?.takeIf { it.isNotBlank() } ?: ch.title
         val name = TapLogic.fileName(ch.title, if (prog != null) title else "", startMs)
-        val f = File(dir, name)
-        val r = Rec(name, ch.id, ch.title, title, f, startMs, end, tap.acquire())
-        writeMeta(f, r, running = true)
+        val tree = storageTree(c)
+        val file: File
+        val docUri: String?
+        val metaUri: String?
+        if (tree != null) {
+            val doc = createDoc(c, tree, name, "video/mp2t") ?: return null
+            docUri = doc.toString()
+            metaUri = createDoc(c, tree, name.removeSuffix(".ts") + ".json", "application/json")?.toString()
+            file = File(name)
+        } else {
+            val dir = dir(c)
+            if (dir.usableSpace < 300L * 1024 * 1024) return null
+            file = File(dir, name)
+            docUri = null
+            metaUri = null
+        }
+        val r = Rec(name, ch.id, ch.title, title, file, startMs, end, tap.acquire(), docUri, metaUri)
+        writeMeta(file, r, running = true)
         val t = Thread({ copy(r, fromByte) }, "Rec-" + ch.id)
         t.isDaemon = true
         r.thread = t
         active.add(r)
+        revision++
         t.start()
         RecordService.update(c)
         return r
@@ -101,13 +129,21 @@ object Recorder {
         val raf = arrayOfNulls<RandomAccessFile>(1)
         val idx = longArrayOf(-1)
         val buf = ByteArray(64 * 1024)
+        val out = openOut(r)
+        if (out == null) {
+            r.error = "Speicher"
+            r.running = false
+            r.tap.release()
+            done(r)
+            return
+        }
         try {
-            FileOutputStream(r.file).use { out ->
+            out.use { stream ->
                 while (r.running && System.currentTimeMillis() < r.endAtMs) {
                     val n = try { r.tap.read(at, buf, 0, buf.size, raf, idx) } catch (e: java.io.InterruptedIOException) { break }
                     if (n < 0) { r.error = r.tap.failure ?: "Verbindung beendet"; break }
                     if (n == 0) continue
-                    out.write(buf, 0, n)
+                    stream.write(buf, 0, n)
                     r.bytes += n
                 }
             }
@@ -128,9 +164,10 @@ object Recorder {
     private fun done(r: Rec) {
         val c = appCtx
         // #280: a recording that ended without an error goes to Google Drive by itself when the switch is on
-        if (c != null && r.error == null && DriveSync.available() && DriveSync.connected && DriveSync.autoRecordings(c)) DriveRecUpload.enqueue(c, r.file)
+        if (c != null && r.docUri == null && r.error == null && DriveSync.available() && DriveSync.connected && DriveSync.autoRecordings(c)) DriveRecUpload.enqueue(c, r.file)
         android.os.Handler(android.os.Looper.getMainLooper()).post {
             active.remove(r)
+            revision++
             if (c != null) RecordService.update(c)
         }
     }
@@ -138,10 +175,17 @@ object Recorder {
     private fun metaFile(f: File) = File(f.path.removeSuffix(".ts") + ".json")
 
     private fun writeMeta(f: File, r: Rec, running: Boolean) {
-        runCatching {
-            metaFile(f).writeText(JSONObject().put("ch", r.channel).put("chId", r.channelId).put("title", r.title)
-                .put("start", r.startMs).put("end", if (running) 0L else System.currentTimeMillis()).put("bytes", r.bytes).toString())
+        val json = JSONObject().put("ch", r.channel).put("chId", r.channelId).put("title", r.title)
+            .put("start", r.startMs).put("end", if (running) 0L else System.currentTimeMillis()).put("bytes", r.bytes).toString()
+        if (r.docUri != null) {
+            val c = appCtx ?: return
+            val uri = r.metaUri ?: return
+            runCatching {
+                c.contentResolver.openOutputStream(Uri.parse(uri), "wt")?.use { it.write(json.toByteArray(Charsets.UTF_8)) }
+            }
+            return
         }
+        runCatching { metaFile(f).writeText(json) }
     }
 
     /** #280: remembers in the recording's info file that a copy is in Google Drive (the key "drive" is new; nothing else changes). */
@@ -153,29 +197,140 @@ object Recorder {
         }
     }
 
-    /** Recordings on the chosen storage (and the others), newest first. */
+    /** Recordings on the chosen folder and the app storage, newest first. */
     fun list(c: Context): List<RecFile> {
         val out = ArrayList<RecFile>()
         for (d in dirs(c)) {
             val files = d.listFiles { f -> f.isFile && f.name.endsWith(".ts") } ?: continue
             for (f in files) {
                 val m = runCatching { JSONObject(metaFile(f).readText()) }.getOrNull()
-                val running = active.any { it.file == f && it.running }
+                val running = active.any { it.docUri == null && it.file == f && it.running }
                 out.add(RecFile(f, m?.optString("ch").orEmpty(), m?.optString("title")?.ifBlank { null } ?: f.name.removeSuffix(".ts"),
                     m?.optLong("start") ?: f.lastModified(), m?.optLong("end") ?: f.lastModified(), f.length(), running, m?.optBoolean("drive") == true))
+            }
+        }
+        storageTree(c)?.let { out.addAll(listTree(c, it)) }
+        for (r in active) {
+            if (out.none { same(it, r) }) {
+                out.add(RecFile(r.file, r.channel, r.title, r.startMs, if (r.running) 0L else System.currentTimeMillis(), r.bytes, r.running, false, r.docUri, r.metaUri))
             }
         }
         return out.sortedByDescending { it.startMs }
     }
 
     fun delete(c: Context, f: RecFile) {
-        active.firstOrNull { it.file == f.file }?.let { stop(c, it) }
-        runCatching { f.file.delete() }
-        runCatching { metaFile(f.file).delete() }
+        active.firstOrNull { same(f, it) }?.let { stop(c, it) }
+        if (f.docUri != null) {
+            runCatching { DocumentsContract.deleteDocument(c.contentResolver, Uri.parse(f.docUri)) }
+            f.metaUri?.let { runCatching { DocumentsContract.deleteDocument(c.contentResolver, Uri.parse(it)) } }
+        } else {
+            runCatching { f.file.delete() }
+            runCatching { metaFile(f.file).delete() }
+        }
+        revision++
     }
 
     /** A recording as an entry to play (like a movie: seekable, progress is remembered). */
-    fun itemOf(f: RecFile): Item = Item("rec:" + f.file.name.hashCode(), Kind.MOVIE, f.title, null, fileUrl(f.file), null, "Aufnahmen")
+    fun itemOf(f: RecFile): Item {
+        val url = f.docUri ?: fileUrl(f.file)
+        val key = f.docUri ?: f.file.name
+        return Item("rec:" + key.hashCode(), Kind.MOVIE, f.title, null, url, null, "Recordings")
+    }
+
+    fun deleteByUrl(c: Context, url: String) {
+        list(c).firstOrNull { (it.docUri ?: fileUrl(it.file)) == url }?.let { delete(c, it) }
+    }
+
+    /** Folder chosen in Settings > Movies. Null keeps the app storage. */
+    fun storageTree(c: Context): Uri? {
+        val s = prefs(c).getString("rec_tree", null) ?: return null
+        return runCatching { Uri.parse(s) }.getOrNull()?.takeIf { it != Uri.EMPTY }
+    }
+
+    fun storageLabel(c: Context): String? = prefs(c).getString("rec_tree_name", null)?.ifBlank { null }
+
+    fun setStorage(c: Context, uri: Uri): Boolean = try {
+        val flags = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+        val old = storageTree(c)
+        if (old != null && old != uri) runCatching { c.contentResolver.releasePersistableUriPermission(old, flags) }
+        c.contentResolver.takePersistableUriPermission(uri, flags)
+        val name = folderName(c, uri) ?: uri.lastPathSegment ?: "Folder"
+        prefs(c).edit().putString("rec_tree", uri.toString()).putString("rec_tree_name", name).apply()
+        revision++
+        true
+    } catch (_: Exception) {
+        false
+    }
+
+    private fun prefs(c: Context) = c.getSharedPreferences("ipvio_livetv", Context.MODE_PRIVATE)
+
+    private fun openOut(r: Rec): OutputStream? {
+        val uri = r.docUri ?: return FileOutputStream(r.file)
+        val c = appCtx ?: return null
+        return c.contentResolver.openOutputStream(Uri.parse(uri))
+    }
+
+    private fun same(f: RecFile, r: Rec): Boolean =
+        if (r.docUri != null) f.docUri == r.docUri else f.docUri == null && f.file.absolutePath == r.file.absolutePath
+
+    private fun createDoc(c: Context, tree: Uri, name: String, mime: String): Uri? = runCatching {
+        val root = DocumentsContract.getTreeDocumentId(tree)
+        val parent = DocumentsContract.buildDocumentUriUsingTree(tree, root)
+        DocumentsContract.createDocument(c.contentResolver, parent, mime, name)
+    }.getOrNull()
+
+    private data class TreeDoc(val id: String, val name: String)
+
+    private fun listTree(c: Context, tree: Uri): List<RecFile> {
+        val root = runCatching { DocumentsContract.getTreeDocumentId(tree) }.getOrNull() ?: return emptyList()
+        val kids = treeChildren(c, tree, root)
+        val jsonByName = HashMap<String, String>()
+        for (k in kids) if (k.name.endsWith(".json")) jsonByName[k.name] = k.id
+        val out = ArrayList<RecFile>()
+        for (k in kids) {
+            if (!k.name.endsWith(".ts")) continue
+            val doc = DocumentsContract.buildDocumentUriUsingTree(tree, k.id).toString()
+            val metaUri = jsonByName[k.name.removeSuffix(".ts") + ".json"]?.let { DocumentsContract.buildDocumentUriUsingTree(tree, it).toString() }
+            val m = metaUri?.let { readDoc(c, it) }
+            val running = active.any { it.docUri == doc && it.running }
+            out.add(RecFile(
+                File(k.name), m?.optString("ch").orEmpty(),
+                m?.optString("title")?.ifBlank { null } ?: k.name.removeSuffix(".ts"),
+                m?.optLong("start") ?: 0L, m?.optLong("end") ?: 0L, m?.optLong("bytes") ?: 0L,
+                running, m?.optBoolean("drive") == true, doc, metaUri
+            ))
+        }
+        return out
+    }
+
+    private fun treeChildren(c: Context, tree: Uri, docId: String): List<TreeDoc> {
+        val uri = DocumentsContract.buildChildDocumentsUriUsingTree(tree, docId)
+        val cursor = runCatching {
+            c.contentResolver.query(uri, arrayOf(DocumentsContract.Document.COLUMN_DOCUMENT_ID, DocumentsContract.Document.COLUMN_DISPLAY_NAME), null, null, null)
+        }.getOrNull() ?: return emptyList()
+        val out = ArrayList<TreeDoc>()
+        cursor.use { q ->
+            val idI = q.getColumnIndex(DocumentsContract.Document.COLUMN_DOCUMENT_ID)
+            val nameI = q.getColumnIndex(DocumentsContract.Document.COLUMN_DISPLAY_NAME)
+            while (q.moveToNext()) {
+                if (idI < 0) continue
+                out.add(TreeDoc(q.getString(idI) ?: continue, if (nameI >= 0) q.getString(nameI) ?: "" else ""))
+            }
+        }
+        return out
+    }
+
+    private fun readDoc(c: Context, uri: String): JSONObject? = runCatching {
+        c.contentResolver.openInputStream(Uri.parse(uri))?.use { JSONObject(String(it.readBytes(), Charsets.UTF_8)) }
+    }.getOrNull()
+
+    private fun folderName(c: Context, tree: Uri): String? = runCatching {
+        val id = DocumentsContract.getTreeDocumentId(tree)
+        val uri = DocumentsContract.buildDocumentUriUsingTree(tree, id)
+        c.contentResolver.query(uri, arrayOf(DocumentsContract.Document.COLUMN_DISPLAY_NAME), null, null, null)?.use { q ->
+            if (q.moveToFirst()) q.getString(0) else null
+        }
+    }.getOrNull()
 }
 
 /**

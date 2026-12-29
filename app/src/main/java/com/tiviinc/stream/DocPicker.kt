@@ -32,12 +32,13 @@ internal class ChooserOpenDocument(
 
 /** OpenDocumentTree. A saved file manager is opened directly; otherwise the system Open With dialog. */
 internal class ChooserOpenDocumentTree(
+    private val write: Boolean = false,
     private val usePreferred: () -> Boolean
 ) : ActivityResultContracts.OpenDocumentTree() {
     override fun createIntent(context: Context, input: Uri?): Intent {
-        val inner = super.createIntent(context, input).addFlags(
-            Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION
-        )
+        var flags = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION
+        if (write) flags = flags or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+        val inner = super.createIntent(context, input).addFlags(flags)
         if (usePreferred()) FileExplorerPref.pin(context, inner)?.let { return it }
         return Intent.createChooser(inner, OPEN_WITH)
     }

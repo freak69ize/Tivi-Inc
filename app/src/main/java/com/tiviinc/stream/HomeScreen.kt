@@ -1670,6 +1670,7 @@ private fun ExternalMovies(
             folders.forEach { folder ->
                 item(key = "devine:" + folder.key, contentType = "row") { DevineFolderRow(folder, onOpen) }
             }
+            item(key = "extrec", contentType = "row") { RecordingsRow(onOpen) }
         }
     }
 }

@@ -598,13 +598,13 @@ private fun Modifier.cardUnderlay(brush: Brush, covered: () -> Boolean): Modifie
 
 /** Landscape card (design picture 2): image, title below, genre, seasons or year and ★ rating. */
 @Composable
-fun LandscapeCard(item: Item, modifier: Modifier, reorder: List<Item>? = null, quick: Boolean = false, onClick: () -> Unit) {
+fun LandscapeCard(item: Item, modifier: Modifier, reorder: List<Item>? = null, quick: Boolean = false, onLong: (() -> Unit)? = null, onClick: () -> Unit) {
     val st = rememberMetaState(item)
     // Favorites: menu key / long OK opens the move menu ([reorder] = the favorites of this section)
     var favMenu by remember { mutableStateOf(false) }
     // Home rows ([quick]): menu key / long OK opens the quick menu (favorite, my list, seen)
     var quickMenu by remember { mutableStateOf(false) }
-    val quickMod = if (quick) Modifier.menuKeys({ quickMenu = true }, { quickMenu = true }) else Modifier
+    val quickMod = if (onLong != null) Modifier.menuKeys(onLong, onLong) else if (quick) Modifier.menuKeys({ quickMenu = true }, { quickMenu = true }) else Modifier
     val reorderMod = if (reorder != null) Modifier.followFav(item.id).menuKeys({ favMenu = true }, { favMenu = true }) else Modifier
     val m = st.meta
     var f by remember { mutableStateOf(false) }
@@ -625,7 +625,7 @@ fun LandscapeCard(item: Item, modifier: Modifier, reorder: List<Item>? = null, q
             .billboardFocus(item) { f = it }
             .trackFocus()
             // T-224a: in favourites a long press on touch opens the move menu, like the menu key / long OK
-            .tapOrHold(onLong = if (reorder != null) ({ favMenu = true }) else if (quick) ({ quickMenu = true }) else null, onClick = onClick)
+            .tapOrHold(onLong = onLong ?: if (reorder != null) ({ favMenu = true }) else if (quick) ({ quickMenu = true }) else null, onClick = onClick)
     ) {
         if (favMenu && reorder != null) FavReorderMenu(item, reorder) { favMenu = false }
         if (quickMenu && quick) HomeQuickMenu(item) { quickMenu = false }
@@ -668,7 +668,8 @@ const val CARD_TOP10 = 2
 fun CardRow(
     title: String, list: List<Item>, style: Int, onOpen: (Item) -> Unit, onAll: (() -> Unit)?,
     state: LazyListState, linkReq: FocusRequester = remember { FocusRequester() }, firstCard: FocusRequester = remember { FocusRequester() },
-    raw: Boolean = false, upReq: FocusRequester? = null, leftReq: FocusRequester? = null
+    raw: Boolean = false, upReq: FocusRequester? = null, leftReq: FocusRequester? = null,
+    onLong: ((Item) -> Unit)? = null
 ) {
     val g = LocalCardGrid.current
     val live = list.firstOrNull()?.kind == Kind.LIVE
@@ -696,13 +697,14 @@ fun CardRow(
                     if (onAll != null && ev.type == KeyEventType.KeyDown && ev.key == Key.DirectionUp) runCatching { linkReq.requestFocus() }.getOrDefault(false)
                     else false
                 }.onFocusChanged { st -> if (st.hasFocus) cur = i }
+                val hold = onLong?.let { cb -> { cb(it) } }
                 when {
                     // The same card size as the row "Zuletzt geschaut · Live TV" (LiveRecentRow): at the plain channel width the end time was cut off
                     it.kind == Kind.LIVE -> ChannelNowCard(it, track.width(g.chan * 1.15f).then(fr), cardHeight = dpx(128)) { onOpen(it) }
                     // Home rows: menu key / long OK opens the quick menu (favorite, my list, seen)
-                    style == CARD_LAND -> LandscapeCard(it, track.width(g.land).restoreFocus(it.id).then(fr), quick = true) { onOpen(it) }
+                    style == CARD_LAND -> LandscapeCard(it, track.width(g.land).restoreFocus(it.id).then(fr), quick = hold == null, onLong = hold) { onOpen(it) }
                     // 17c: on the home screen no preview expands (the info is already shown large at the top), Top 10 without numbers
-                    else -> RowPosterCard(it, g.poster, track.restoreFocus(it.id).then(fr), overlay = 0, expand = false, quick = true) { onOpen(it) }
+                    else -> RowPosterCard(it, g.poster, track.restoreFocus(it.id).then(fr), overlay = 0, expand = false, quick = hold == null, onLong = hold) { onOpen(it) }
                 }
             }
         }
@@ -846,7 +848,7 @@ fun RowPosterCard(item: Item, baseW: Dp, modifier: Modifier, overlay: Int = 0, a
     // Position only for the View settings live preview (otherwise this ran for every card on every scroll frame)
     val focusMod = (if (ViewLive.active) Modifier.onGloballyPositioned { c -> geo[0] = (c.positionInRoot().x + c.size.width / 2f) / viewW.width.coerceAtLeast(1); geo[1] = c.positionInRoot().y } else Modifier)
         .billboardFocus(item) { f = it }.trackFocus()
-        .then(if (quick) Modifier.menuKeys({ quickMenu = true }, { quickMenu = true }) else Modifier)
+        .then(if (onLong != null) Modifier.menuKeys(onLong, onLong) else if (quick) Modifier.menuKeys({ quickMenu = true }, { quickMenu = true }) else Modifier)
         .tapOrHold(onLong = onLong ?: if (quick) ({ quickMenu = true }) else null, onClick = onClick)
     if (quickMenu && quick) HomeQuickMenu(item) { quickMenu = false }
     if (overlay == 0) Box(modifier.width(w).height(h).then(focusMod)) { visual(Modifier.fillMaxSize()) }
