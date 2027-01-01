@@ -35,4 +35,32 @@ object DownloadLogic {
 
     /** True when a download was last used more than [days] days ago (0 = automatic deletion is off). */
     fun expired(lastUsedMs: Long, nowMs: Long, days: Int): Boolean = days > 0 && nowMs - lastUsedMs > days * DAY_MS
+
+    /** File type written into the Movies folder. MP4 and MOV stay themselves; other containers keep their own type. */
+    fun fileExt(url: String): String {
+        val e = url.substringBefore('?').substringAfterLast('/', "").substringAfterLast('.', "").lowercase()
+        return when (e) {
+            "mov" -> "mov"
+            "mp4", "m4v" -> "mp4"
+            "mkv", "avi", "ts", "m2ts", "webm", "mpg", "mpeg", "wmv" -> e
+            else -> "mp4"
+        }
+    }
+
+    fun mimeFor(ext: String): String = when (ext) {
+        "mov" -> "video/quicktime"
+        "mkv" -> "video/x-matroska"
+        "avi" -> "video/x-msvideo"
+        "ts", "m2ts" -> "video/mp2t"
+        "webm" -> "video/webm"
+        "wmv" -> "video/x-ms-wmv"
+        "mpg", "mpeg" -> "video/mpeg"
+        else -> "video/mp4"
+    }
+
+    /** A safe file name for the Movies folder. */
+    fun fileName(title: String, ext: String): String {
+        val clean = title.replace(Regex("[\\\\/:*?\"<>|]"), " ").replace(Regex("\\s+"), " ").trim().take(80).ifBlank { "Movie" }
+        return "$clean.$ext"
+    }
 }

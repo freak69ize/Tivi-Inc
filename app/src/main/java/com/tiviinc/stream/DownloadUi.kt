@@ -251,6 +251,7 @@ fun DownloadsSettings(ctx: Context) {
     val places = remember { DownloadStore.baseDirs(ctx) }
     val labels = places.mapIndexed { i, f -> Recorder.dirLabel(ctx, i, f) }
     val current = places.indexOfFirst { it.absolutePath == DownloadStore.baseDir(ctx).absolutePath }.coerceAtLeast(0)
+    Text("Fertige Filme und Folgen werden im Ordner Movies auf dem internen Speicher gespeichert. MP4 bleibt MP4, MOV bleibt MOV. MKV und andere Formate bleiben in ihrem eigenen Format, damit die Datei abspielbar bleibt.", color = Muted, fontSize = 15.sp)
     var chosen by remember { mutableStateOf(current) }
     var moving by remember { mutableStateOf(false) }
     var moveMsg by remember { mutableStateOf<String?>(null) }

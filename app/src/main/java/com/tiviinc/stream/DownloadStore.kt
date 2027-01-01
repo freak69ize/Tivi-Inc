@@ -2,11 +2,15 @@
 
 package com.tiviinc.stream
 
+import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
+import android.os.Environment
 import android.os.Handler
 import android.os.Looper
+import android.provider.MediaStore
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
@@ -220,7 +224,10 @@ object DownloadStore {
 
     private fun update(d: Download) {
         version++
-        if (d.state == Download.STATE_COMPLETED) recordDone(d)
+        if (d.state == Download.STATE_COMPLETED) {
+            recordDone(d)
+            bg.launch { exportMovie(d) }
+        }
         val addr = d.request.uri.toString()
         if (d.state == Download.STATE_COMPLETED) doneIds[addr] = d.request.id
         else if (d.state != Download.STATE_DOWNLOADING) doneIds.remove(addr)
@@ -263,12 +270,28 @@ object DownloadStore {
         }
     }
 
-    /** Address to play for [item] when it is downloaded (the chosen quality for HLS), otherwise null. */
+    /** Address to play for [item] when it is downloaded (the Movies file, or the chosen quality for HLS). */
     fun localUrlFor(c: Context, item: Item): String? {
         val id = DownloadLogic.keyFor(item)
+        movieUri(c, id)?.let { return it }
         manager(c).currentDownloads.firstOrNull { it.request.id == id && it.state == Download.STATE_COMPLETED }?.let { return it.request.uri.toString() }
         // T-086: finished, but the engine no longer lists it: play it from the cache if the file is still there
         return doneList(c).firstOrNull { it.id == id }?.uri?.takeIf { (store?.getCachedLength(it, 0, 1) ?: 0L) > 0L }
+    }
+
+    /** Content address of the file saved in the internal Movies folder, if the export finished. */
+    private fun movieKey(id: String) = "movie_$id"
+
+    private fun movieUri(c: Context, id: String): String? =
+        runCatching { prefs(c).getString(movieKey(id), null) }.getOrNull()?.takeIf { it.isNotBlank() }
+
+    private fun playable(c: Context, id: String, network: String): String = movieUri(c, id) ?: network
+
+    private fun movieStillThere(c: Context, id: String): Boolean {
+        val s = movieUri(c, id) ?: return false
+        return runCatching {
+            c.contentResolver.openFileDescriptor(Uri.parse(s), "r")?.use { true } ?: false
+        }.getOrDefault(false)
     }
 
     /** One row of the download list: id, title, Media3 state, bytes on the storage. */
@@ -278,12 +301,13 @@ object DownloadStore {
     fun entries(c: Context): List<Entry> {
         val live = manager(c).currentDownloads
         val fromEngine = live.map { d ->
-            Entry(d.request.id, runCatching { String(d.request.data ?: ByteArray(0), Charsets.UTF_8) }.getOrDefault(d.request.id), d.state, d.bytesDownloaded, d.request.uri.toString(),
+            Entry(d.request.id, runCatching { String(d.request.data ?: ByteArray(0), Charsets.UTF_8) }.getOrDefault(d.request.id), d.state, d.bytesDownloaded, playable(c, d.request.id, d.request.uri.toString()),
                 d.percentDownloaded.toInt().coerceIn(0, 99))
         }
         // T-086: finished downloads the engine no longer lists; "missing" when their files are gone
         val fromList = DoneListLogic.missingFrom(doneList(c), live.map { it.request.id }.toHashSet()).map { r ->
-            Entry(r.id, r.title, Download.STATE_COMPLETED, r.bytes, r.uri, 100, missing = (store?.getCachedLength(r.uri, 0, 1) ?: 0L) <= 0L)
+            val saved = movieStillThere(c, r.id)
+            Entry(r.id, r.title, Download.STATE_COMPLETED, r.bytes, playable(c, r.id, r.uri), 100, missing = !saved && (store?.getCachedLength(r.uri, 0, 1) ?: 0L) <= 0L)
         }
         return fromEngine + fromList
     }
@@ -331,6 +355,10 @@ object DownloadStore {
         Diag.note("Download ${id.take(40)}: removed by the user")
         val c0 = c.applicationContext
         val rec = doneList(c0).firstOrNull { it.id == id }
+        movieUri(c0, id)?.let { saved ->
+            runCatching { c0.contentResolver.delete(Uri.parse(saved), null, null) }
+            runCatching { prefs(c0).edit().remove(movieKey(id)).apply() }
+        }
         if (rec != null) {
             runCatching { prefs(c0).edit().putString(doneKey(), DoneListLogic.encode(DoneListLogic.remove(doneList(c0), id))).apply() }
             progress.remove(id)
@@ -376,6 +404,70 @@ object DownloadStore {
     }
 
     @Volatile private var appContext: Context? = null
+
+    /**
+     * Writes a finished single-file download into the internal Movies folder as a real video file.
+     * MP4 stays .mp4 and MOV stays .mov. Other containers keep their own type so the file still plays.
+     * HLS and DASH stay in the download cache; they are not one file.
+     */
+    private fun exportMovie(d: Download) {
+        val c = appContext ?: return
+        val cache = store ?: return
+        val src = d.request.uri.toString()
+        if (HlsLogic.isHls(src) || DownloadLogic.isDash(src)) return
+        if (movieUri(c, d.request.id) != null) return
+        val title = runCatching { String(d.request.data ?: ByteArray(0), Charsets.UTF_8) }.getOrDefault("Movie")
+        val ext = DownloadLogic.fileExt(src)
+        val name = DownloadLogic.fileName(title, ext)
+        val uri = createMovie(c, name, DownloadLogic.mimeFor(ext)) ?: return
+        try {
+            c.contentResolver.openOutputStream(uri)?.use { out ->
+                val ds = CacheDataSource.Factory()
+                    .setCache(cache)
+                    .setUpstreamDataSourceFactory(DefaultDataSource.Factory(c))
+                    .setCacheWriteDataSinkFactory(null)
+                    .createDataSource()
+                try {
+                    ds.open(DataSpec(Uri.parse(src)))
+                    val buf = ByteArray(256 * 1024)
+                    while (true) {
+                        val n = ds.read(buf, 0, buf.size)
+                        if (n < 0) break
+                        if (n > 0) out.write(buf, 0, n)
+                    }
+                } finally {
+                    runCatching { ds.close() }
+                }
+            } ?: throw IllegalStateException("no stream")
+            if (Build.VERSION.SDK_INT >= 29) {
+                val done = ContentValues()
+                done.put(MediaStore.Video.Media.IS_PENDING, 0)
+                c.contentResolver.update(uri, done, null, null)
+            }
+            prefs(c).edit().putString(movieKey(d.request.id), uri.toString()).apply()
+            runCatching { cache.removeResource(src) }
+            Handler(Looper.getMainLooper()).post { version++ }
+        } catch (e: Exception) {
+            runCatching { c.contentResolver.delete(uri, null, null) }
+            Diag.note("Movie export failed: " + e.javaClass.simpleName)
+        }
+    }
+
+    /** Creates an empty video in Internal storage / Movies and returns its address. */
+    private fun createMovie(c: Context, name: String, mime: String): Uri? = runCatching {
+        val values = ContentValues()
+        values.put(MediaStore.Video.Media.DISPLAY_NAME, name)
+        values.put(MediaStore.Video.Media.MIME_TYPE, mime)
+        if (Build.VERSION.SDK_INT >= 29) {
+            values.put(MediaStore.Video.Media.RELATIVE_PATH, Environment.DIRECTORY_MOVIES)
+            values.put(MediaStore.Video.Media.IS_PENDING, 1)
+        } else {
+            val dir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MOVIES)
+            dir.mkdirs()
+            values.put(MediaStore.Video.Media.DATA, File(dir, name).absolutePath)
+        }
+        c.contentResolver.insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, values)
+    }.getOrNull()
 
     /**
      * Data source factory for playback (T-052a): a finished download is read from the cache, every other address goes to
